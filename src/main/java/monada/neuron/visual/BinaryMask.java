@@ -90,6 +90,20 @@ public final class BinaryMask {
         return count;
     }
 
+    /**
+     * Intersection over union with a mask of the same size, on packed words (contract Section 9.1); both empty gives
+     * {@code 1}. Package private: the fitter's score. The evaluation module has its own implementation.
+     */
+    double iou(BinaryMask other) {
+        int intersection = 0;
+        int union = 0;
+        for (int i = 0; i < words.length; i++) {
+            intersection += Long.bitCount(words[i] & other.words[i]);
+            union += Long.bitCount(words[i] | other.words[i]);
+        }
+        return union == 0 ? 1 : (double) intersection / union;
+    }
+
     /** A copy of the packed words. */
     public long[] words() {
         return words.clone();

@@ -1,6 +1,6 @@
 /**
  * Experimental, opt in visual geometry contracts of Visual Experiment 1 ({@code visual-geometry/1},
- * {@code docs/specs/visual-geometry-v1.md}, ADR 0053, issue #143).
+ * {@code docs/specs/visual-geometry-v1.md}, ADR 0053, issues #143 and #144).
  *
  * <p>The package keeps three things apart. <b>Geometry</b> is a {@link monada.neuron.visual.ShapePrimitive}
  * ({@link monada.neuron.visual.Circle}, {@link monada.neuron.visual.Square}, {@link monada.neuron.visual.Triangle},
@@ -8,6 +8,12 @@
  * <b>Pose</b> (position, size, rotation) is a {@link monada.neuron.visual.Transform2D}. <b>Pixels</b> are a
  * {@link monada.neuron.visual.BinaryMask}. Appearance and semantics have no type here: no shape carries a color, a
  * texture or a label, and nothing infers a class from coefficients or silhouettes.
+ *
+ * <p><b>Fitting</b> (issue #144). {@link monada.neuron.visual.PrimitiveFitter} explains a square mask as one posed
+ * catalogue primitive, or with a host supplied {@link monada.neuron.visual.Annotation} as a composite of exactly the
+ * annotated kinds, and returns ranked {@link monada.neuron.visual.ShapeHypothesis} values or a typed
+ * {@link monada.neuron.visual.FitResult.Abstain}. A hypothesis is a geometric fit scored by IoU, never a recognized
+ * object.
  *
  * <p><b>Coordinates.</b> Unit square, origin top left, {@code y} down, pixel centers at {@code (x + 0.5) / N},
  * rotation positive clockwise on screen. Shape parameters are multiples of {@code 2^-12}, and geometry equality is

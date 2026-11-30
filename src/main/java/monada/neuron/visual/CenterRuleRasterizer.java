@@ -10,6 +10,10 @@ import java.util.List;
  * the contract's sequence in {@code double}, left to right, with {@code StrictMath} trigonometry and no fused
  * multiply add, so every renderer that wraps this class gives the same pixels. Single threaded and allocation free
  * per pixel.
+ *
+ * <p>Besides whole rasters, the class hands out a {@link Placement}: one compiled shape at one pose, tested pixel by
+ * pixel. The primitive fitter (issue #144) scores thousands of poses with it without allocating a raster per pose,
+ * and every pixel decision it makes is the decision {@link #render} makes.
  */
 final class CenterRuleRasterizer {
 
@@ -23,20 +27,11 @@ final class CenterRuleRasterizer {
         if (n < 1 || n > BinaryMask.MAX_SIZE) {
             throw new IllegalArgumentException("n must be in [1, 64], was " + n);
         }
-        PointTest shape = compile(primitive);
-        double cos = StrictMath.cos(pose.rotation());
-        double sin = StrictMath.sin(pose.rotation());
-        double tx = pose.tx();
-        double ty = pose.ty();
-        double scale = pose.scale();
+        Placement placement = place(compile(primitive), pose.tx(), pose.ty(), pose.scale(), pose.rotation());
         long[] words = new long[(n * n + 63) >>> 6];
         for (int y = 0; y < n; y++) {
             for (int x = 0; x < n; x++) {
-                double qx = (x + 0.5) / n - Transform2D.CENTER - tx;
-                double qy = (y + 0.5) / n - Transform2D.CENTER - ty;
-                double u = (qx * cos + qy * sin) / scale + Transform2D.CENTER;
-                double v = (-qx * sin + qy * cos) / scale + Transform2D.CENTER;
-                if (u >= 0 && u <= 1 && v >= 0 && v <= 1 && shape.contains(u, v)) {
+                if (placement.covers(x, y, n)) {
                     int bit = y * n + x;
                     words[bit >>> 6] |= 1L << bit;
                 }
@@ -45,7 +40,16 @@ final class CenterRuleRasterizer {
         return new BinaryMask(n, n, words);
     }
 
-    private PointTest compile(ShapePrimitive primitive) {
+    /**
+     * One compiled shape at one pose. The pose values must be those of a valid {@link Transform2D}; the caller
+     * guarantees it, as the fitter does by building its poses inside the transform bounds.
+     */
+    Placement place(PointTest shape, double tx, double ty, double scale, double rotation) {
+        return new Placement(shape, tx, ty, scale, StrictMath.cos(rotation), StrictMath.sin(rotation));
+    }
+
+    /** The closed inside test of {@code primitive} in its own canonical frame. */
+    PointTest compile(ShapePrimitive primitive) {
         return switch (primitive) {
             case Circle circle -> compile(circle);
             case Square square -> compile(square);
@@ -66,7 +70,7 @@ final class CenterRuleRasterizer {
         return tests;
     }
 
-    private boolean containsAny(PointTest[] tests, double u, double v) {
+    private static boolean containsAny(PointTest[] tests, double u, double v) {
         for (PointTest test : tests) {
             if (test.contains(u, v)) {
                 return true;
@@ -108,8 +112,70 @@ final class CenterRuleRasterizer {
     }
 
     /** The closed inside test of one compiled canonical shape. */
-    private interface PointTest {
+    interface PointTest {
 
         boolean contains(double u, double v);
+    }
+
+    /**
+     * A compiled shape at one pose: the per pixel test of Section 4.4 with the trigonometry of the pose evaluated
+     * once.
+     */
+    static final class Placement {
+
+        private final PointTest shape;
+        private final double tx;
+        private final double ty;
+        private final double scale;
+        private final double cos;
+        private final double sin;
+
+        private Placement(PointTest shape, double tx, double ty, double scale, double cos, double sin) {
+            this.shape = shape;
+            this.tx = tx;
+            this.ty = ty;
+            this.scale = scale;
+            this.cos = cos;
+            this.sin = sin;
+        }
+
+        /** The image of the canonical center {@code (0.5, 0.5)}, unit coordinates. */
+        double centerX() {
+            return Transform2D.CENTER + tx;
+        }
+
+        double centerY() {
+            return Transform2D.CENTER + ty;
+        }
+
+        double scale() {
+            return scale;
+        }
+
+        /** Whether the center of pixel {@code (x, y)} of an {@code n x n} raster is inside the posed shape. */
+        boolean covers(int x, int y, int n) {
+            double qx = (x + 0.5) / n - Transform2D.CENTER - tx;
+            double qy = (y + 0.5) / n - Transform2D.CENTER - ty;
+            double u = (qx * cos + qy * sin) / scale + Transform2D.CENTER;
+            double v = (-qx * sin + qy * cos) / scale + Transform2D.CENTER;
+            return u >= 0 && u <= 1 && v >= 0 && v <= 1 && shape.contains(u, v);
+        }
+
+        /**
+         * The pixel window that holds every pixel this placement can cover in an {@code n x n} raster, as
+         * {@code {minX, maxX, minY, maxY}} inclusive, or {@code null} when it misses the raster. A canonical point
+         * outside the unit square is background, so the window is the box of the posed unit square, widened by one
+         * pixel on every side so rounding can never cut a covered pixel off.
+         */
+        int[] window(int n) {
+            double halfWidth = scale * (Math.abs(cos) + Math.abs(sin)) / 2;
+            double centerX = Transform2D.CENTER + tx;
+            double centerY = Transform2D.CENTER + ty;
+            int minX = Math.max(0, (int) Math.floor((centerX - halfWidth) * n - 0.5) - 1);
+            int maxX = Math.min(n - 1, (int) Math.ceil((centerX + halfWidth) * n - 0.5) + 1);
+            int minY = Math.max(0, (int) Math.floor((centerY - halfWidth) * n - 0.5) - 1);
+            int maxY = Math.min(n - 1, (int) Math.ceil((centerY + halfWidth) * n - 0.5) + 1);
+            return minX > maxX || minY > maxY ? null : new int[] {minX, maxX, minY, maxY};
+        }
     }
 }

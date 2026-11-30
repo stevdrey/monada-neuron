@@ -1238,6 +1238,24 @@ ADR or verdict.
   `m-cmp-15`, `m-cmp-18`); it selects nothing, so it is exempt like the lossless checks, for those ids only. The
   leakage scan grants that file those five ids and still fails it on any other test split id. No rule that guards
   selection changes.
+- `/1` (issue #144, before V2, 2026-11-30): the primitive fitter refines the Section 3.4 sketch without changing a
+  fixture, threshold, gold value or decision rule. The sketch's `Kind` is `PrimitiveKind`. `PrimitiveFitter` is a
+  final class constructed with `FitThresholds(fit, margin)`; `fit(mask)` and `fit(mask, annotation)` return
+  `Result<FitResult>`, so a mask that is not square is `SIZE_UNSUPPORTED` and an annotation over 16 parts or 16 holes
+  is `CAP_EXCEEDED` (Section 7), both before any work; `Hypotheses` and `Abstain` are nested in `FitResult`.
+  `applyThresholds(scored)` re decides a result scored with `FitThresholds(0, 0)`, so a threshold sweep scores each
+  mask once. `ShapeHypothesis.render(n)` renders a hypothesis analytically (Section 4.3: `SIZE_UNSUPPORTED`,
+  `TRANSFORM_OUT_OF_RANGE` below two pixels). No free form triangle is proposed: ordinal `5` stays reserved, and a
+  `TRIANGLE` annotation part is fitted as the best of `T1` to `T3` under a similarity. `GeometryMetrics` and the
+  runner live in `monada.neuron.evaluation.geometry`, not in the corpus package, because the corpus package may not
+  refer to the types it judges (issue #217). A reported rotation in the symmetry period of Section 4.7 moves the
+  translation with it, since a pose turns about `(0.5, 0.5)` and `T1` repeats about its centroid; pose error compares
+  posed centroids for the same reason. `τ_fit = 0.80` and `τ_margin = 0.02` are recorded with their selection rule in
+  [visual-primitive-fitter.md](../benchmarks/visual-primitive-fitter.md), selected on validation before any test split
+  result existed. An annotated fit whose parts or holes snap to fewer distinct shapes than annotated abstains
+  (`NO_PRIMITIVE_ABOVE_MARGIN`), so Section 4.9's "exactly those parts and those holes" holds where Section 4.2 keeps
+  equal snapped shapes once. The runner keeps wall clock latency in its own file, so the files the determinism row
+  covers are byte identical across runs.
 
 ## 16. References
 

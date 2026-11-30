@@ -395,3 +395,11 @@ tasks.withType<JavaExec> {
 tasks.withType<Javadoc> {
     (options as StandardJavadocDocletOptions).addStringOption("-add-modules", "jdk.incubator.vector")
 }
+
+tasks.register<JavaExec>("runPrimitiveFitterEvaluation") {
+    group = "benchmark"
+    description = "Scores the primitive fitter on visual-fixtures/1 train and validation and selects τ_fit, τ_margin (Issue #144)"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("monada.neuron.evaluation.geometry.PrimitiveFitterRunner")
+    args("--output-dir", layout.buildDirectory.dir("visual-primitive-fitter").get().asFile.absolutePath)
+}
