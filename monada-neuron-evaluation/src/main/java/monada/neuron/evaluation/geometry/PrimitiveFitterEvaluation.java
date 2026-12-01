@@ -2,7 +2,10 @@ package monada.neuron.evaluation.geometry;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -91,8 +94,8 @@ public final class PrimitiveFitterEvaluation {
      * @param boundary the boundary distances of the top hypothesis, or {@code null} when abstaining
      * @param poseError the pose error when the fitted geometry equals the gold geometry, else {@code null}
      * @param fittedGeometry the fitted canonical geometry in the manifest grammar, or {@code NONE}
-     * @param invariant H-G3: for a positive with extent at least 24 px, whether the fitted geometry equals gold;
-     *                  empty when the row does not apply
+     * @param invariant H-G3: for a positive with extent at least 24 px, whether the fitted geometry equals gold
+     *                  ({@code false} when it abstains); empty when the row does not apply
      */
     public record Judged(Scored scored, FitResult decided, boolean gated, boolean pass, String outcome, double iou,
                          GeometryMetrics.BoundaryDistances boundary, GeometryMetrics.PoseError poseError,
@@ -204,7 +207,11 @@ public final class PrimitiveFitterEvaluation {
         GeometryMetrics.BoundaryDistances boundary = null;
         GeometryMetrics.PoseError poseError = null;
         String fitted = "NONE";
-        Optional<Boolean> invariant = Optional.empty();
+        // H-G3 applies to the pose, not to the outcome: an eligible positive that abstains has no fitted geometry,
+        // so it fails the row instead of leaving it.
+        boolean invariantApplies = !annotated && row.group() == FixtureGroup.POSITIVE
+                && goldScale(row) * n >= INVARIANCE_EXTENT;
+        Optional<Boolean> invariant = invariantApplies ? Optional.of(false) : Optional.empty();
         boolean pass;
         switch (decided) {
             case FitResult.Abstain(AbstainReason reason) -> {
@@ -229,7 +236,7 @@ public final class PrimitiveFitterEvaluation {
                     poseError = metrics.poseError(top.pose(), goldTransform(row), n, centroid[0], centroid[1],
                             period(top.geometry().primitive(), top.ordinal()));
                 }
-                if (row.group() == FixtureGroup.POSITIVE && goldScale(row) * n >= INVARIANCE_EXTENT) {
+                if (invariantApplies) {
                     invariant = Optional.of(fitted.equals(row.goldGeometry()));
                 }
             }
@@ -248,11 +255,15 @@ public final class PrimitiveFitterEvaluation {
     }
 
     /**
-     * Pairs of distinct gold geometries whose fits are equal (Section 9.2 false merge row), within the given judged
-     * cases of one split; both sizes of one id never pair with each other.
+     * The false merges of contract Section 9.2 within the given judged cases of one split: unordered pairs of fixture
+     * ids whose gold geometries are both not {@code NONE} and differ, and whose fitted canonical geometries are equal
+     * at either size. One pair counts once however many of its renders agree; the agreeing renders are listed after
+     * it as evidence. Both sizes of one id never pair with each other.
+     *
+     * @return one entry per merged id pair, in first occurrence order
      */
     public List<String> falseMerges(List<Judged> judged) {
-        List<String> merges = new ArrayList<>();
+        Map<String, List<String>> pairs = new LinkedHashMap<>();
         for (int i = 0; i < judged.size(); i++) {
             for (int j = i + 1; j < judged.size(); j++) {
                 ManifestRow a = judged.get(i).scored().fitCase().fixture().row();
@@ -263,11 +274,15 @@ public final class PrimitiveFitterEvaluation {
                 }
                 String fa = judged.get(i).fittedGeometry();
                 if (!fa.equals("NONE") && fa.equals(judged.get(j).fittedGeometry())) {
-                    merges.add(judged.get(i).scored().fitCase().label() + " = "
-                            + judged.get(j).scored().fitCase().label());
+                    String pair = a.id().compareTo(b.id()) < 0 ? a.id() + " = " + b.id() : b.id() + " = " + a.id();
+                    String renders = judged.get(i).scored().fitCase().label() + " = "
+                            + judged.get(j).scored().fitCase().label();
+                    pairs.computeIfAbsent(pair, key -> new ArrayList<>()).add(renders);
                 }
             }
         }
+        List<String> merges = new ArrayList<>(pairs.size());
+        pairs.forEach((pair, renders) -> merges.add(pair + " (" + String.join(", ", renders) + ")"));
         return merges;
     }
 
@@ -300,7 +315,7 @@ public final class PrimitiveFitterEvaluation {
             return List.of();
         }
         return Arrays.stream(list.split(";"))
-                .map(shape -> PrimitiveKind.valueOf(shape.substring(0, shape.indexOf('(')).toUpperCase()))
+                .map(shape -> PrimitiveKind.valueOf(shape.substring(0, shape.indexOf('(')).toUpperCase(Locale.ROOT)))
                 .toList();
     }
 
@@ -325,7 +340,8 @@ public final class PrimitiveFitterEvaluation {
         return switch (primitive) {
             case Circle c -> new double[] {c.cx() - 0.5, c.cy() - 0.5};
             case Square s -> new double[] {s.cx() - 0.5, s.cy() - 0.5};
-            case Triangle t -> new double[] {(t.x1() + t.x2() + t.x3()) / 3 - 0.5, (t.y1() + t.y2() + t.y3()) / 3 - 0.5};
+            case Triangle t -> new double[] {
+                    (t.x1() + t.x2() + t.x3()) / 3 - 0.5, (t.y1() + t.y2() + t.y3()) / 3 - 0.5};
             case Composite _ -> new double[] {0, 0};
         };
     }

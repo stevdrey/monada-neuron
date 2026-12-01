@@ -5,6 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 import monada.neuron.evaluation.visual.FixtureGroup;
 import monada.neuron.evaluation.visual.FixtureSplit;
 import monada.neuron.evaluation.visual.ManifestRow;
@@ -108,6 +112,70 @@ class PrimitiveFitterValidationTest {
                 assertFalse(judgedAs(s, wrongReason).pass(), s.fitCase().label());
                 assertFalse(judgedAs(s, squareTop).pass(), s.fitCase().label());
             }
+        }
+    }
+
+    @Test
+    void anEligiblePositiveThatAbstainsFailsCanonicalInvariance() {
+        FitResult abstain = new FitResult.Abstain(AbstainReason.AMBIGUOUS);
+        int eligible = 0;
+        for (PrimitiveFitterEvaluation.Scored s : scored) {
+            if (s.fitCase().fixture().row().group() != FixtureGroup.POSITIVE) {
+                continue;
+            }
+            boolean applies = evaluation.judge(List.of(s), FitThresholds.SELECTED).getFirst().invariant().isPresent();
+            PrimitiveFitterEvaluation.Judged abstained = judgedAs(s, abstain);
+            assertEquals(applies, abstained.invariant().isPresent(), s.fitCase().label());
+            if (applies) {
+                eligible++;
+                assertEquals(Optional.of(false), abstained.invariant(), s.fitCase().label());
+            }
+        }
+        assertEquals(7, eligible);
+    }
+
+    @Test
+    void aFalseMergeCountsOncePerPairOfIdsWhateverTheSizes() {
+        // Every positive given one square hypothesis: each pair of positive ids with distinct gold is one merge,
+        // although it agrees at both sizes (four render pairs).
+        VisualGeometry square = ok(VisualGeometry.canonicalize(new Square(0.5, 0.5, 1, 0))).geometry();
+        FitResult squareTop = new FitResult.Hypotheses(List.of(
+                new ShapeHypothesis(square, new Transform2D(0, 0, 0.75, 0), 0.99, 1)));
+        List<PrimitiveFitterEvaluation.Judged> judged = scored.stream()
+                .filter(s -> s.fitCase().fixture().row().group() == FixtureGroup.POSITIVE)
+                .map(s -> judgedAs(s, squareTop)).toList();
+        Set<String> golds = new TreeSet<>();
+        for (PrimitiveFitterEvaluation.Judged j : judged) {
+            golds.add(j.scored().fitCase().fixture().row().id() + " " + j.scored().fitCase().fixture().row()
+                    .goldGeometry());
+        }
+        List<String> merges = evaluation.falseMerges(judged);
+
+        assertEquals(5, golds.size());
+        // Five positive ids: m-pos-13 is the square, the other four are a circle and three triangles, two of them the
+        // same T3; pairs with equal gold are not merges.
+        long distinctGoldPairs = 0;
+        List<String> rows = List.copyOf(golds);
+        for (int i = 0; i < rows.size(); i++) {
+            for (int k = i + 1; k < rows.size(); k++) {
+                if (!rows.get(i).split(" ")[1].equals(rows.get(k).split(" ")[1])) {
+                    distinctGoldPairs++;
+                }
+            }
+        }
+        assertEquals(distinctGoldPairs, merges.size());
+        assertTrue(merges.stream().allMatch(merge -> merge.contains("@32") && merge.contains("@64")));
+    }
+
+    @Test
+    void annotationsParseUnderALocaleWithDottedCapitalI() {
+        Locale original = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+            assertEquals(new Annotation(List.of(PrimitiveKind.CIRCLE, PrimitiveKind.TRIANGLE), List.of()),
+                    evaluation.annotation("composite(parts=[circle(1,2,3);triangle(1,2,3,4,5,6)],holes=[])"));
+        } finally {
+            Locale.setDefault(original);
         }
     }
 
