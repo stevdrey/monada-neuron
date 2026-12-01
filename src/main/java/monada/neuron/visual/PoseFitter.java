@@ -253,36 +253,38 @@ final class PoseFitter {
     }
 
     /**
-     * A placement's gain for the composite decomposition: the sum of per pixel weights over the pixels it covers,
-     * minus {@code outsidePenalty} per pixel of its area that falls outside the raster (its analytic area
-     * {@code scale² · area · n²} less the pixels it covers), plus {@code bias} times the distance of the centroid of
-     * the pixels it covers from {@code (anchorX, anchorY)}. The bias reads covered pixels only, so it changes only
-     * when the covered set does and never pushes a pose toward a pixel center within one set. The outside term keeps a part from explaining a corner of the mask with a shape
-     * that lies mostly beyond the frame; a bias below one pixel weight never outweighs a pixel and only orders
-     * placements of equal weight.
+     * A placement's gain for the composite decomposition: the sum of per pixel weights over the raster pixels it
+     * covers, minus {@code outsidePenalty} for every pixel center beyond the raster it covers, plus {@code bias} times
+     * the distance of the centroid of the raster pixels it covers from {@code (anchorX, anchorY)}. Pixel centers
+     * beyond the frame are tested with the same Section 4.4 rule, so a shape that lies inside the frame pays nothing,
+     * and a part cannot explain a corner of the mask with a shape that lies mostly beyond it. The bias reads covered
+     * pixels only, so it changes only when the covered set does; below one pixel weight, it only orders placements of
+     * equal weight.
      */
-    PlacementScore gain(double[] weights, int n, double outsidePenalty, double area, double anchorX, double anchorY,
-                        double bias) {
+    PlacementScore gain(double[] weights, int n, double outsidePenalty, double anchorX, double anchorY, double bias) {
         return placement -> {
-            int[] window = placement.window(n);
+            int[] window = placement.unclampedWindow(n);
             double sum = 0;
             int covered = 0;
+            int outside = 0;
             long sumX = 0;
             long sumY = 0;
-            if (window != null) {
-                for (int y = window[2]; y <= window[3]; y++) {
-                    for (int x = window[0]; x <= window[1]; x++) {
-                        if (placement.covers(x, y, n)) {
-                            sum += weights[y * n + x];
-                            covered++;
-                            sumX += x;
-                            sumY += y;
-                        }
+            for (int y = window[2]; y <= window[3]; y++) {
+                for (int x = window[0]; x <= window[1]; x++) {
+                    if (!placement.covers(x, y, n)) {
+                        continue;
+                    }
+                    if (x < 0 || x >= n || y < 0 || y >= n) {
+                        outside++;
+                    } else {
+                        sum += weights[y * n + x];
+                        covered++;
+                        sumX += x;
+                        sumY += y;
                     }
                 }
             }
-            double analytic = placement.scale() * placement.scale() * area * n * n;
-            double value = sum - outsidePenalty * Math.max(0, analytic - covered);
+            double value = sum - outsidePenalty * outside;
             if (covered > 0 && bias != 0) {
                 double dx = ((double) sumX / covered + 0.5) / n - anchorX;
                 double dy = ((double) sumY / covered + 0.5) / n - anchorY;
@@ -373,9 +375,11 @@ final class PoseFitter {
      * about its own centroid {@code z}. Turning by {@code -k · period} therefore moves the translation by
      * {@code s · (R(θ) - R(θ')) (z - c)}, which places the same shape. The square's centroid is {@code c}, so it needs no
      * correction; {@code T1}'s centroid lies below {@code c}. {@code T1} is equilateral only to the grid, so the
-     * reduced pose is re scored by the caller.
+     * reduced pose is re scored by the caller. When the corrected translation would leave {@code [-1, 2]}, no pose in
+     * the period can be written as a {@link Transform2D}; the search pose itself is returned instead (rotation wrapped
+     * to {@code (-π, π]}), which places the same shape, so the candidate is never dropped for its rotation.
      *
-     * @return the pose, or {@code null} when the corrected translation leaves {@code [-1, 2]}
+     * @return the pose; never null
      */
     Transform2D reported(double[] point, FitCandidate candidate) {
         double tx = point[0];
@@ -403,7 +407,7 @@ final class PoseFitter {
         double y = ty + scale * ((zx * sin + zy * cos) - (zx * sinReduced + zy * cosReduced));
         if (!(x >= Transform2D.MIN_TRANSLATION && x <= Transform2D.MAX_TRANSLATION
                 && y >= Transform2D.MIN_TRANSLATION && y <= Transform2D.MAX_TRANSLATION)) {
-            return null;
+            return new Transform2D(tx, ty, scale, wrap(rotation));
         }
         return new Transform2D(x, y, scale, reduced + 0.0);
     }

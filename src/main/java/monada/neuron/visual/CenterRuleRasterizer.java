@@ -168,14 +168,26 @@ final class CenterRuleRasterizer {
          * pixel on every side so rounding can never cut a covered pixel off.
          */
         int[] window(int n) {
+            int[] box = unclampedWindow(n);
+            int minX = Math.max(0, box[0]);
+            int maxX = Math.min(n - 1, box[1]);
+            int minY = Math.max(0, box[2]);
+            int maxY = Math.min(n - 1, box[3]);
+            return minX > maxX || minY > maxY ? null : new int[] {minX, maxX, minY, maxY};
+        }
+
+        /**
+         * The same window as {@link #window} without clamping to the raster: pixel indices may be negative or at
+         * least {@code n}, for counting the pixel centers a placement covers beyond the frame.
+         */
+        int[] unclampedWindow(int n) {
             double halfWidth = scale * (Math.abs(cos) + Math.abs(sin)) / 2;
             double centerX = Transform2D.CENTER + tx;
             double centerY = Transform2D.CENTER + ty;
-            int minX = Math.max(0, (int) Math.floor((centerX - halfWidth) * n - 0.5) - 1);
-            int maxX = Math.min(n - 1, (int) Math.ceil((centerX + halfWidth) * n - 0.5) + 1);
-            int minY = Math.max(0, (int) Math.floor((centerY - halfWidth) * n - 0.5) - 1);
-            int maxY = Math.min(n - 1, (int) Math.ceil((centerY + halfWidth) * n - 0.5) + 1);
-            return minX > maxX || minY > maxY ? null : new int[] {minX, maxX, minY, maxY};
+            return new int[] {(int) Math.floor((centerX - halfWidth) * n - 0.5) - 1,
+                    (int) Math.ceil((centerX + halfWidth) * n - 0.5) + 1,
+                    (int) Math.floor((centerY - halfWidth) * n - 0.5) - 1,
+                    (int) Math.ceil((centerY + halfWidth) * n - 0.5) + 1};
         }
     }
 }

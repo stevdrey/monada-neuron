@@ -16,13 +16,11 @@ import java.util.List;
  * @param centroidX the canonical centroid x minus {@code 0.5}
  * @param centroidY the canonical centroid y minus {@code 0.5}
  * @param corners the canonical polygon corners as {@code x0, y0, x1, y1, ...} minus {@code 0.5}, empty for the circle
- * @param minSide the smaller side of the canonical bounding box, for the two pixel rule of Section 4.3
  * @param period the rotation period searched: {@code 0} (no rotation) for the circle, {@code π/2} for the square,
  *               {@code 2π/3} for {@code T1}, {@code 2π} for the others
  */
 record FitCandidate(int ordinal, PrimitiveKind kind, VisualGeometry geometry, CenterRuleRasterizer.PointTest test,
-                    double area, double centroidX, double centroidY, double[] corners, double minSide,
-                    double period) {
+                    double area, double centroidX, double centroidY, double[] corners, double period) {
 
     static final int CIRCLE = 0;
     static final int SQUARE = 1;
@@ -39,7 +37,7 @@ record FitCandidate(int ordinal, PrimitiveKind kind, VisualGeometry geometry, Ce
     private static FitCandidate circle() {
         VisualGeometry geometry = canonical(new Circle(0.5, 0.5, 0.5));
         return new FitCandidate(CIRCLE, PrimitiveKind.CIRCLE, geometry,
-                new CenterRuleRasterizer().compile(geometry.primitive()), Math.PI / 4, 0, 0, new double[0], 1, 0);
+                new CenterRuleRasterizer().compile(geometry.primitive()), Math.PI / 4, 0, 0, new double[0], 0);
     }
 
     private static FitCandidate triangle(int ordinal, long x1, long y1, long x2, long y2, long x3, long y3,
@@ -85,7 +83,7 @@ record FitCandidate(int ordinal, PrimitiveKind kind, VisualGeometry geometry, Ce
             maxY = Math.max(maxY, points[2 * i + 1]);
         }
         return new FitCandidate(ordinal, kind, geometry, new CenterRuleRasterizer().compile(geometry.primitive()),
-                area, cx - 0.5, cy - 0.5, corners, Math.min(maxX - minX, maxY - minY), period);
+                area, cx - 0.5, cy - 0.5, corners, period);
     }
 
     private static VisualGeometry canonical(ShapePrimitive primitive) {

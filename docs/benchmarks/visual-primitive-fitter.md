@@ -79,7 +79,7 @@ core class outside `monada.neuron.visual` that refers to it, so the default runt
 ### Annotated composite (`CompositeFitter`)
 
 1. **Parts, greedily**: every remaining annotated kind is fitted to the pixels no placed part explains yet,
-   maximizing `covered residual - α · covered background - α · area outside the raster`, and the best gain is
+   maximizing `covered residual - α · covered background - α · covered pixel centers beyond the raster`, and the best gain is
    placed. Without holes the target is the foreground and `α = 16`, so a part is close to inscribed and a circle that
    straddles two true circles loses. With holes the target is the foreground with enclosed background filled and
    `α = 0.25`, so the outer part may span a hole that touches its edge (a notch) or a corner (an L shape). Equal
@@ -309,5 +309,5 @@ mkdir -p monada-neuron-evaluation/build/reports/jmh
 | JMH settings | above |
 | `cwebp` version | not used |
 | Neuron commit | `906083e-dirty` (the uncommitted change of issue #144 on top of `906083e`) |
-| Determinism | exact: `426704d0700aa36bad8ffd185b20f532375ea7270bf8d137e82daf41c717d311` (SHA-256 of every permissive validation result) from two fresh JVM runs and from two scorings within each run; `PrimitiveFitterValidationTest` repeats the in JVM check |
+| Determinism | exact: `6dff7f30436b271ffd364d6556583ad431a10c3236cb76e898d63b14393b1196` (SHA-256 of every permissive validation result) from two fresh JVM runs and from two scorings within each run; `PrimitiveFitterValidationTest` repeats the in JVM check |
 | Negative results | the section above |

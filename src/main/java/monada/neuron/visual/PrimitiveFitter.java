@@ -95,7 +95,7 @@ public final class PrimitiveFitter {
             PoseFitter.PoseValue pose = poses.fit(candidate, n, stats, false, poses.iou(stats));
             double[] p = pose.point();
             Transform2D transform = poses.reported(p, candidate);
-            if (transform == null || !ShapeHypothesis.rendersAtLeastTwoPixels(candidate.geometry(), transform, n)) {
+            if (!ShapeHypothesis.rendersAtLeastTwoPixels(candidate.geometry(), transform, n)) {
                 continue;
             }
             BinaryMask render = rasterizer.render(candidate.geometry().primitive(), transform, n);

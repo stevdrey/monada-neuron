@@ -33,7 +33,7 @@ class FitContractsTest {
     }
 
     @Test
-    void anAnnotationOverTheCapsIsConstructibleAndRejectedByTheFitter() {
+    void anAnnotationOverTheCapsIsConstructible() {
         List<PrimitiveKind> seventeen = Collections.nCopies(17, PrimitiveKind.CIRCLE);
         Annotation annotation = new Annotation(seventeen, List.of());
 

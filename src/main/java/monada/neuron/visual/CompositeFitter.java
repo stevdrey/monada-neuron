@@ -127,8 +127,8 @@ final class CompositeFitter {
                 if (candidate.kind() != kind) {
                     continue;
                 }
-                PoseFitter.PlacementScore score = poses.gain(weights, n, outsidePenalty, candidate.area(),
-                        seed.centroidX, seed.centroidY, bias);
+                PoseFitter.PlacementScore score = poses.gain(weights, n, outsidePenalty, seed.centroidX, seed.centroidY,
+                        bias);
                 PoseFitter.PoseValue pose = poses.fit(candidate, n, seed, true, score);
                 if (pose.value() > bestValue) {
                     bestValue = pose.value();

@@ -83,6 +83,41 @@ class PrimitiveFitterTest {
     }
 
     @Test
+    void theOutsidePenaltyCountsOnlyPixelCentersBeyondTheFrame() {
+        PoseFitter poses = new PoseFitter();
+        FitCandidate circle = FitCandidate.CATALOGUE.getFirst();
+        PoseFitter.PlacementScore gain = poses.gain(new double[32 * 32], 32, 16, 0.5, 0.5, 0);
+
+        // Fully inside: whatever its pixel count, it pays nothing.
+        for (double scale : new double[] {0.31, 0.33, 0.37, 0.41}) {
+            assertEquals(0.0, gain.score(poses.place(circle, new double[] {0.013, -0.027, scale, 0})));
+        }
+        // Half past the right edge: about half its pixel centers lie beyond the frame.
+        assertTrue(gain.score(poses.place(circle, new double[] {0.5, 0, 0.4, 0})) < -16 * 50);
+    }
+
+    @Test
+    void aReportedPoseKeepsTheCandidateWhenThePeriodReductionWouldLeaveTheTranslationRange() {
+        PoseFitter poses = new PoseFitter();
+        FitCandidate t1 = FitCandidate.CATALOGUE.get(2);
+        double rotation = -2.0;
+        double[] point = {1.9, 1.9, 3.5, rotation};
+        // Precondition: the reduced rotation's corrected translation leaves [-1, 2].
+        double reduced = rotation + 2 * Math.PI / 3;
+        double shiftX = 3.5 * ((t1.centroidX() * StrictMath.cos(rotation) - t1.centroidY() * StrictMath.sin(rotation))
+                - (t1.centroidX() * StrictMath.cos(reduced) - t1.centroidY() * StrictMath.sin(reduced)));
+        double shiftY = 3.5 * ((t1.centroidX() * StrictMath.sin(rotation) + t1.centroidY() * StrictMath.cos(rotation))
+                - (t1.centroidX() * StrictMath.sin(reduced) + t1.centroidY() * StrictMath.cos(reduced)));
+        assertTrue(1.9 + shiftX > 2 || 1.9 + shiftY > 2 || 1.9 + shiftX < -1 || 1.9 + shiftY < -1);
+
+        Transform2D pose = poses.reported(point, t1);
+        assertEquals(new Transform2D(1.9, 1.9, 3.5, rotation), pose);
+        // Inside the range, the rotation is reduced to the period.
+        Transform2D reducedPose = poses.reported(new double[] {0, 0, 0.7, rotation}, t1);
+        assertTrue(reducedPose.rotation() >= 0 && reducedPose.rotation() < 2 * Math.PI / 3);
+    }
+
+    @Test
     void aMaskThatIsNotSquareIsRejectedAndAnAnnotationOverTheCapsBeforeIt() {
         BinaryMask wide = MaskArt.parse("######", "######");
         Annotation seventeen = new Annotation(Collections.nCopies(17, PrimitiveKind.CIRCLE), List.of());
@@ -105,13 +140,24 @@ class PrimitiveFitterTest {
                 "......",
                 "....##",
                 "....##");
+        // Two 4x4 blocks that touch only at one corner.
         BinaryMask diagonalTouch = MaskArt.parse(
-                "##....",
-                "##....",
-                "..##..",
-                "..##..",
-                "......",
-                "......");
+                "................",
+                "................",
+                "................",
+                "................",
+                "....####........",
+                "....####........",
+                "....####........",
+                "....####........",
+                "........####....",
+                "........####....",
+                "........####....",
+                "........####....",
+                "................",
+                "................",
+                "................",
+                "................");
 
         assertEquals(AbstainReason.PART_COUNT_MISMATCH,
                 abstain(fitter.fit(twoBlobs, annotation(PrimitiveKind.SQUARE))));
