@@ -630,7 +630,7 @@ data never travels inside a `Signal`. All artifacts are cycle-local and bounded,
 and memory, recall and ranking stay in Monada Resonance Store. Binding stop/go gates decide whether later issues proceed;
 G3 is no-go, so cycle integration exists only as the experimental opt-in of contract `/2`, never as a default.
 
-## Visual Geometry Research Extension (experimental; geometry contracts only)
+## Visual Geometry Research Extension (experimental; geometry contracts and primitive fitter)
 
 Epic #138 researches a geometry first visual path that keeps an object's canonical shape apart from its instances
 (position, size, pose), its appearance (RGB color, alpha, texture) and its 2D spatial spectrum, then measures how well
@@ -640,8 +640,13 @@ vocabulary and truth tables, numeric conventions, 72 mask and 48 RGB fixtures at
 keyed hash splits, frozen thresholds, gates V0 to V6 and the verdict rule for Epic #139. Issue #143 ships the first
 types in `monada.neuron.visual`: the `ShapePrimitive` records (`Circle`, `Square`, `Triangle`, `Composite`), the packed
 `BinaryMask`, the canonical `VisualGeometry` with its 64x64 witness mask, the `Transform2D` pose, and the typed
-`Result` and `VisualRejection`. They are immutable values with no stage, no `Signal` and no persistence. Every other
-name below is still a sketch owned by one of issues #142 and #144 to #151.
+`Result` and `VisualRejection`. They are immutable values with no stage, no `Signal` and no persistence. Issue #142
+adds the fixture corpus in `monada-neuron-evaluation`. Issue #144 adds the deterministic CPU reference
+`PrimitiveFitter`: a mask, with an optional host supplied `Annotation` of part and hole kinds, becomes a ranked list
+of `ShapeHypothesis` values (canonical geometry plus separate pose, scored by IoU) or a typed `Abstain`. It fits
+geometry and never recognizes objects; its thresholds were selected on the validation split
+([visual-primitive-fitter.md](benchmarks/visual-primitive-fitter.md)). Every other name below is still a sketch owned
+by one of issues #145 to #151.
 
 ```text
 Host or evaluation runner -> BinaryMask | RgbaImage | Annotation   (typed, caller owned; no Signal, no stage)

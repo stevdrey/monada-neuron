@@ -400,8 +400,11 @@ reconstructs on 32x32 and 64x64 fixtures. The [Visual Geometry Experiment Contra
 vocabulary, numeric conventions, fixtures, splits, thresholds and go or no go gates before any code exists. A spatial
 frequency is not a light frequency, labels stay host supplied, and the `Signal` path, the stage order and the Store
 formats are unchanged. Issue #143 adds the first types, in the opt in package `monada.neuron.visual`: bounded shape
-records, a packed binary mask, a canonical geometry and its separate pose. Fitting, contours, color and spectra are
-not implemented yet.
+records, a packed binary mask, a canonical geometry and its separate pose. Issue #142 adds the regenerated fixture
+corpus, and issue #144 a deterministic primitive fitter that explains a mask as a posed circle, square or catalogue
+triangle (or, with a host annotation, a composite of them), or abstains with a typed reason; it fits shapes and never
+names objects ([evidence](docs/benchmarks/visual-primitive-fitter.md)). Contours, color and spectra are not
+implemented yet.
 
 Epic #182 researches a separate, bounded language task: selecting an English or Spanish expression for an ambiguous
 word in context, or abstaining. Its [data feasibility report](docs/experiments/bilingual-sense-feasibility.md)
