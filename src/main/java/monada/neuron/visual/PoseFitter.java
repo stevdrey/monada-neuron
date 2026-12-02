@@ -60,15 +60,19 @@ final class PoseFitter {
      * The best pose of {@code candidate} on an {@code n x n} raster, seeded from {@code seed}.
      *
      * @param deepSeed whether to add the inscribed disc seed (circles and squares inside a union of parts)
+     * @param minScale the smallest scale searched: {@link ShapeHypothesis#minimumScale} for a pose that is reported
+     *                 (the two pixel rule of Section 4.3), {@code 0.5 / n} for a composite part, whose floor
+     *                 applies to the whole composite instead
      */
-    PoseValue fit(FitCandidate candidate, int n, MaskStatistics seed, boolean deepSeed, PlacementScore score) {
+    PoseValue fit(FitCandidate candidate, int n, MaskStatistics seed, boolean deepSeed, PlacementScore score,
+                  double minScale) {
         List<PoseValue> starts = new ArrayList<>();
         double[] deep = deepSeed && candidate.kind() != PrimitiveKind.TRIANGLE ? seed.deepestPoint() : null;
         int turns = candidate.rotates() ? (int) Math.ceil(candidate.period() / SCAN_STEP - 1e-9) : 1;
         for (int k = 0; k < turns; k++) {
             double rotation = wrap(k * SCAN_STEP);
             for (double[] start : seeds(candidate, n, seed, deep, rotation)) {
-                normalize(start, candidate, n);
+                normalize(start, candidate, n, minScale);
                 starts.add(new PoseValue(start, evaluate(candidate, start, score)));
             }
         }
@@ -78,7 +82,7 @@ final class PoseFitter {
         PoseValue best = null;
         PatternSearch.Directions directions = directions(List.of(candidate), n, 1);
         for (int i = 0; i < Math.min(REFINED_STARTS, ranked.size()); i++) {
-            PatternSearch.Domain domain = point -> normalize(point, candidate, n);
+            PatternSearch.Domain domain = point -> normalize(point, candidate, n, minScale);
             PatternSearch.Objective objective = point -> evaluate(candidate, point, score);
             PatternSearch.Outcome outcome = search.center(search.maximize(ranked.get(i).point(), directions,
                     MIN_LAMBDA, MAX_EVALUATIONS, objective, domain), directions, MIN_LAMBDA, objective, domain);
@@ -96,7 +100,7 @@ final class PoseFitter {
         PatternSearch.Domain domain = point -> {
             for (int e = 0; e < candidates.size(); e++) {
                 System.arraycopy(point, 4 * e, slice, 0, 4);
-                normalize(slice, candidates.get(e), n);
+                normalize(slice, candidates.get(e), n, 0.5 / n);
                 System.arraycopy(slice, 0, point, 4 * e, 4);
             }
         };
@@ -345,10 +349,10 @@ final class PoseFitter {
     }
 
     /** Keeps a point inside the {@link Transform2D} bounds and the candidate's search domain. */
-    void normalize(double[] point, FitCandidate candidate, int n) {
+    void normalize(double[] point, FitCandidate candidate, int n, double minScale) {
         point[0] = clamp(point[0], Transform2D.MIN_TRANSLATION, Transform2D.MAX_TRANSLATION);
         point[1] = clamp(point[1], Transform2D.MIN_TRANSLATION, Transform2D.MAX_TRANSLATION);
-        point[2] = clamp(point[2], 0.5 / n, MAX_SCALE);
+        point[2] = clamp(point[2], minScale, MAX_SCALE);
         point[3] = candidate.rotates() ? wrap(point[3]) : 0;
     }
 

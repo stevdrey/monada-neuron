@@ -129,7 +129,7 @@ final class CompositeFitter {
                 }
                 PoseFitter.PlacementScore score = poses.gain(weights, n, outsidePenalty, seed.centroidX, seed.centroidY,
                         bias);
-                PoseFitter.PoseValue pose = poses.fit(candidate, n, seed, true, score);
+                PoseFitter.PoseValue pose = poses.fit(candidate, n, seed, true, score, 0.5 / n);
                 if (pose.value() > bestValue) {
                     bestValue = pose.value();
                     best = new Element(candidate, pose.point());
@@ -258,7 +258,8 @@ final class CompositeFitter {
      * Re fits the translation and scale of the canonical composite's pose by IoU, the parts held fixed. Snapping the
      * parts to the grid and canonicalizing them move every edge by up to half a grid step, which can push an edge
      * the search left a hair inside a pixel center to the other side of it; the pose is not grid bound, so moving it
-     * restores the fit without changing the geometry. Bounded like any pose search.
+     * restores the fit without changing the geometry. Bounded like any pose search, and below by the two pixel rule
+     * (Section 4.3), so a polish never trades a valid pose for one a hair under the floor.
      */
     private Transform2D polished(Canonicalized canonicalized, MaskStatistics stats) {
         int n = stats.n;
@@ -266,6 +267,7 @@ final class CompositeFitter {
         CenterRuleRasterizer.PointTest test = rasterizer.compile(canonicalized.geometry().primitive());
         PoseFitter.PlacementScore iou = poses.iou(stats);
         double unit = 1.0 / n;
+        double minimumScale = ShapeHypothesis.minimumScale(canonicalized.geometry(), n);
         PatternSearch.Directions axes = new PatternSearch.Directions() {
             @Override
             public int count() {
@@ -285,7 +287,7 @@ final class CompositeFitter {
                 point -> {
                     point[0] = Math.max(Transform2D.MIN_TRANSLATION, Math.min(Transform2D.MAX_TRANSLATION, point[0]));
                     point[1] = Math.max(Transform2D.MIN_TRANSLATION, Math.min(Transform2D.MAX_TRANSLATION, point[1]));
-                    point[2] = Math.max(0.5 / n, point[2]);
+                    point[2] = Math.max(minimumScale, point[2]);
                 });
         double[] p = outcome.point();
         return new Transform2D(p[0], p[1], p[2], 0);

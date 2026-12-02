@@ -54,6 +54,23 @@ public record ShapeHypothesis(VisualGeometry geometry, Transform2D pose, double 
 
     /** The two pixel rule of Section 4.3 on the smaller side of the canonical bounding box. */
     static boolean rendersAtLeastTwoPixels(VisualGeometry geometry, Transform2D pose, int n) {
+        return smallerSide(geometry) * pose.scale() * n >= 2;
+    }
+
+    /**
+     * The smallest pose scale that passes {@link #rendersAtLeastTwoPixels}, so a pose search bounded below by it
+     * never settles on a pose the two pixel rule then discards.
+     */
+    static double minimumScale(VisualGeometry geometry, int n) {
+        double smaller = smallerSide(geometry);
+        double scale = 2 / (smaller * n);
+        while (smaller * scale * n < 2) {
+            scale = Math.nextUp(scale);
+        }
+        return scale;
+    }
+
+    private static double smallerSide(VisualGeometry geometry) {
         BoundingBox box = switch (geometry.primitive()) {
             case Composite composite -> {
                 BoundingBox union = BoundingBox.of(composite.parts().getFirst());
@@ -64,7 +81,6 @@ public record ShapeHypothesis(VisualGeometry geometry, Transform2D pose, double 
             }
             case ShapePrimitive primitive -> BoundingBox.of(primitive);
         };
-        double smaller = Math.min(box.maxX() - box.minX(), box.maxY() - box.minY());
-        return smaller * pose.scale() * n >= 2;
+        return Math.min(box.maxX() - box.minX(), box.maxY() - box.minY());
     }
 }

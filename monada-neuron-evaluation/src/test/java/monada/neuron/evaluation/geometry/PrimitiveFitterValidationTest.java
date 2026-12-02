@@ -168,6 +168,23 @@ class PrimitiveFitterValidationTest {
     }
 
     @Test
+    void renderedAtDifferentSizesTwoIdsAreNoFalseMerge() {
+        // Section 9.2 compares fitted geometries at one size: m-pos-06 at 64 and m-pos-13 at 32 sharing a square
+        // agree at no size, so they are no merge; the same pair at 32 and 32 is one.
+        VisualGeometry square = ok(VisualGeometry.canonicalize(new Square(0.5, 0.5, 1, 0))).geometry();
+        FitResult squareTop = new FitResult.Hypotheses(List.of(
+                new ShapeHypothesis(square, new Transform2D(0, 0, 0.75, 0), 0.99, 1)));
+        FitResult abstain = new FitResult.Abstain(AbstainReason.AMBIGUOUS);
+        List<String> crossSize = List.of("m-pos-06@64", "m-pos-13@32");
+        List<String> sameSize = List.of("m-pos-06@32", "m-pos-13@32");
+
+        assertEquals(List.of(), evaluation.falseMerges(scored.stream()
+                .map(s -> judgedAs(s, crossSize.contains(s.fitCase().label()) ? squareTop : abstain)).toList()));
+        assertEquals(1, evaluation.falseMerges(scored.stream()
+                .map(s -> judgedAs(s, sameSize.contains(s.fitCase().label()) ? squareTop : abstain)).toList()).size());
+    }
+
+    @Test
     void annotationsParseUnderALocaleWithDottedCapitalI() {
         Locale original = Locale.getDefault();
         try {

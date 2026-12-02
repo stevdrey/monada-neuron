@@ -257,8 +257,8 @@ public final class PrimitiveFitterEvaluation {
     /**
      * The false merges of contract Section 9.2 within the given judged cases of one split: unordered pairs of fixture
      * ids whose gold geometries are both not {@code NONE} and differ, and whose fitted canonical geometries are equal
-     * at either size. One pair counts once however many of its renders agree; the agreeing renders are listed after
-     * it as evidence. Both sizes of one id never pair with each other.
+     * at either size, comparing only renders of the same size. One pair counts once however many of its renders
+     * agree; the agreeing renders are listed after it as evidence. Both sizes of one id never pair with each other.
      *
      * @return one entry per merged id pair, in first occurrence order
      */
@@ -268,8 +268,8 @@ public final class PrimitiveFitterEvaluation {
             for (int j = i + 1; j < judged.size(); j++) {
                 ManifestRow a = judged.get(i).scored().fitCase().fixture().row();
                 ManifestRow b = judged.get(j).scored().fitCase().fixture().row();
-                if (a.id().equals(b.id()) || a.goldGeometry().equals("NONE") || b.goldGeometry().equals("NONE")
-                        || a.goldGeometry().equals(b.goldGeometry())) {
+                if (a.id().equals(b.id()) || a.size() != b.size() || a.goldGeometry().equals("NONE")
+                        || b.goldGeometry().equals("NONE") || a.goldGeometry().equals(b.goldGeometry())) {
                     continue;
                 }
                 String fa = judged.get(i).fittedGeometry();

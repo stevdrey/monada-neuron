@@ -92,7 +92,8 @@ public final class PrimitiveFitter {
         int n = stats.n;
         List<ShapeHypothesis> scored = new ArrayList<>();
         for (FitCandidate candidate : FitCandidate.CATALOGUE) {
-            PoseFitter.PoseValue pose = poses.fit(candidate, n, stats, false, poses.iou(stats));
+            PoseFitter.PoseValue pose = poses.fit(candidate, n, stats, false, poses.iou(stats),
+                    ShapeHypothesis.minimumScale(candidate.geometry(), n));
             double[] p = pose.point();
             Transform2D transform = poses.reported(p, candidate);
             if (!ShapeHypothesis.rendersAtLeastTwoPixels(candidate.geometry(), transform, n)) {

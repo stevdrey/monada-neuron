@@ -83,6 +83,19 @@ class PrimitiveFitterTest {
     }
 
     @Test
+    void aShapeOfExactlyTwoPixelsIsFittedNotDroppedByTheTwoPixelFloor() {
+        // A pose of scale 0.5 renders this 2x2 square exactly; the search must not settle a hair below the floor.
+        BinaryMask mask = MaskArt.parse("....", ".##.", ".##.", "....");
+        FitResult annotated = ok(fitter.fit(mask, annotation(PrimitiveKind.SQUARE)));
+        FitResult.Hypotheses composite = assertInstanceOf(FitResult.Hypotheses.class, annotated, annotated::toString);
+        assertEquals(1.0, composite.top().score());
+        assertTrue(composite.top().pose().scale() * 4 >= 2);
+        FitResult plain = ok(permissive.fit(mask));
+        FitResult.Hypotheses hypotheses = assertInstanceOf(FitResult.Hypotheses.class, plain, plain::toString);
+        assertEquals(1.0, hypotheses.top().score());
+    }
+
+    @Test
     void theOutsidePenaltyCountsOnlyPixelCentersBeyondTheFrame() {
         PoseFitter poses = new PoseFitter();
         FitCandidate circle = FitCandidate.CATALOGUE.getFirst();
