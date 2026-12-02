@@ -50,7 +50,25 @@ final class VisualFixtures {
     static final Composite TOUCHING_SQUARES_24 = new Composite(
             List.of(square(1280, 2048, 2560), square(3328, 2048, 1536)), List.of());
 
+    /** The base pose of Section 8.4: the canonical shape at scale {@code 0.75}. */
+    static final Transform2D BASE_POSE = new Transform2D(0, 0, 0.75, 0);
+
+    /** The eight non circle {@code gold_transform} values of Section 8.4, pose 1 first, as the manifest has them. */
+    static final List<Transform2D> GOLD_POSES = List.of(
+            new Transform2D(0x0.0p0, 0x0.0p0, 0x1.8p-1, 0x0.0p0),
+            new Transform2D(0x1.999999999999ap-3, -0x1.999999999999ap-4, 0x1.8p-1, 0x0.0p0),
+            new Transform2D(0x0.0p0, 0x0.0p0, 0x1.8p-2, 0x0.0p0),
+            new Transform2D(0x0.0p0, 0x0.0p0, 0x1.8p-3, 0x0.0p0),
+            new Transform2D(0x0.0p0, 0x0.0p0, 0x1.8p-1, 0x1.0c152382d7365p-1),
+            new Transform2D(0x0.0p0, 0x0.0p0, 0x1.8p-1, 0x1.921fb54442d18p-1),
+            new Transform2D(0x1.999999999999ap-4, 0x1.999999999999ap-4, 0x1.8p-2, 0x1.0c152382d7365p-2),
+            new Transform2D(0x1.999999999999ap-2, 0x0.0p0, 0x1.8p-1, 0x0.0p0));
+
     private VisualFixtures() {
+    }
+
+    static VisualGeometry geometry(ShapePrimitive primitive) {
+        return ok(VisualGeometry.canonicalize(primitive)).geometry();
     }
 
     static double g(long numerator) {

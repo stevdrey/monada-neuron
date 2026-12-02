@@ -1,6 +1,6 @@
 /**
  * Experimental, opt in visual geometry contracts of Visual Experiment 1 ({@code visual-geometry/1},
- * {@code docs/specs/visual-geometry-v1.md}, ADR 0053, issues #143, #144 and #145).
+ * {@code docs/specs/visual-geometry-v1.md}, ADR 0053, issues #143, #144, #145 and #146).
  *
  * <p>The package keeps three things apart. <b>Geometry</b> is a {@link monada.neuron.visual.ShapePrimitive}
  * ({@link monada.neuron.visual.Circle}, {@link monada.neuron.visual.Square}, {@link monada.neuron.visual.Triangle},
@@ -21,6 +21,13 @@
  * contours. {@link monada.neuron.visual.SignedDistanceField} samples the distance to those rings at pixel centers,
  * negative inside, clamped to {@code ±4} pixels; its sign reproduces the mask. Both are views of pixels, not
  * geometries and never labels.
+ *
+ * <p><b>Instances</b> (issue #146). A {@link monada.neuron.visual.ShapeInstance} is one placement of a canonical
+ * geometry: a shared geometry reference, a pose and a draw order, and nothing else. Its {@code translatedBy},
+ * {@code scaledBy} and {@code rotatedBy} operations return a new instance on the same geometry.
+ * {@link monada.neuron.visual.InstanceRasterizer} is the one public way to turn a placed shape into pixels; a
+ * hypothesis render goes through it. The package keeps no registry of geometries: reuse on exact equality is a caller
+ * owned map, and it is in memory only.
  *
  * <p><b>Coordinates.</b> Unit square, origin top left, {@code y} down, pixel centers at {@code (x + 0.5) / N},
  * rotation positive clockwise on screen. Shape parameters are multiples of {@code 2^-12}, and geometry equality is

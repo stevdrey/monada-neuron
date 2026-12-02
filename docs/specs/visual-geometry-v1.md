@@ -161,7 +161,7 @@ the children keep the issue titles and build into the package named here (ADR 00
 | `Contour` | #145 | `List<Ring> rings`; `Ring(double[] xy, boolean hole)` closed | derived view; pixel edge polygon over a square raster; outer rings have a positive shoelace sum (clockwise on screen), holes negative; each ring starts at its minimum `(y, x)` vertex; only turning vertices are kept; ring order: outer rings by start vertex, each followed by its holes by start vertex |
 | `SignedDistanceField` | #145 | `width`, `height`, `double[] distances` in pixels | negative inside, positive outside, clamped to `[-4, 4]`; band `4.0` is a constant of the contract; outside the raster is background; empty mask gives `+4` everywhere (Section 4.6) |
 | `Transform2D` | #143 | `tx`, `ty`, `scale`, `rotation` | finite; `tx`, `ty` in `[-1, 2]`; `scale > 0`; `rotation` stored in `(-π, π]`, positive clockwise on screen; `applyInverse` defined for every valid value, as a point map rather than a `Transform2D`, because the inverse translation `-R(-rotation) (tx, ty) / scale` can leave `[-1, 2]` (`tx 1`, `scale 0.25` inverts to `tx -4`); the constructor throws for any invalid value and stores `-0.0` as `+0.0`; values are not grid bound |
-| `ShapeInstance` | #146 | `geometry` (shared reference), `transform`, `ordinal` | many instances to one geometry; carries no color; `ordinal` orders draw order, ties keep list order |
+| `ShapeInstance` | #146 | `geometry` (shared reference), `transform`, `ordinal` | many instances to one geometry; carries no color; `ordinal` orders draw order, ties keep list order, and accepts every `int`; `translatedBy(dx, dy)`, `scaledBy(factor)` and `rotatedBy(radians)` return a new instance on the same geometry reference with the same `ordinal`: a translation sum outside `[-1, 2]` or a scale product of `0` or infinity is `TRANSFORM_OUT_OF_RANGE`, a rotation sum is wrapped into `(-π, π]` and is never folded to a symmetry period, and a NaN or infinite argument, or a factor that is not above zero, throws |
 | `ImagePlane` | #147 | `width`, `height`, `double[] samples`, `ColorSpace` (`SRGB`, `LINEAR`) | samples in `[0, 1]`, finite; `1 <= width, height <= 64`, rectangular allowed; copied at construction; the factory returns `Result` |
 | `RgbaImage` | #147 | `r`, `g`, `b`, `alpha` planes, `colorSpace` | all planes same size; `colorSpace` applies to `r`, `g`, `b`; `alpha` is straight (unassociated) and linear by definition |
 | `Spectrum2D` | #148 | `width`, `height`, `double[] re`, `double[] im`, `basis = DFT2D`, `sourceColorSpace`, `sourceChannel` | index `v * width + u`; DC at `(0, 0)`; full plane, always invertible; computed on the plane's stored values, never linearized by the transform |
@@ -207,7 +207,7 @@ public record Ring(double[] xy, boolean hole) { int vertexCount(); double x(int 
 public final class SignedDistanceField { static Result<SignedDistanceField> of(Contour c, int n); int width(); int height(); double distance(int x, int y); double[] distances(); BinaryMask mask(); }
 
 // #146 (proposed, owned by issue #146); wraps #143's package private Section 4.4 rasterizer core
-public record ShapeInstance(VisualGeometry geometry, Transform2D transform, int ordinal) {}
+public record ShapeInstance(VisualGeometry geometry, Transform2D transform, int ordinal) { Result<ShapeInstance> translatedBy(double dx, double dy); Result<ShapeInstance> scaledBy(double factor); Result<ShapeInstance> rotatedBy(double radians); }
 public final class InstanceRasterizer { Result<BinaryMask> render(ShapeInstance i, int n); }
 
 // #147 (proposed, owned by issue #147)
@@ -1277,6 +1277,17 @@ ADR or verdict.
   which check it within the `1e-9 px` row of Section 9.2. Section 12's Douglas Peucker polygon is implemented in
   `PolygonBaseline` with its re rasterization by the nonzero winding rule; H-G2 and the baselines are reported in
   [visual-contour-sdf.md](../benchmarks/visual-contour-sdf.md).
+- `/1` (issue #146, before V3, 2026-12-02): the shape instance refines the Section 3.4 sketch without changing a
+  fixture, threshold, gold value or bound. `ShapeInstance` gains `translatedBy`, `scaledBy` and `rotatedBy`, each
+  changing one field of the pose, so they commute and scaling and turning happen about the instance's own center
+  (Section 4.8 item 9); applied to the base pose they give the `gold_transform` values of Section 8.4 exactly. A
+  rotation sum is wrapped with `Math.IEEEremainder(sum, 2 * Math.PI)`, a result at or below `-π` stored as `π`.
+  `InstanceRasterizer` is the one public render path: `ShapeHypothesis.render(n)` is its render of an instance with
+  ordinal `0`, and the two pixel rule of Section 4.3 is declared there once. An instance wholly outside the raster
+  renders an empty mask and is not a rejection. The issue text asked for nonuniform and negative scale and for an
+  interpolation rule; Sections 4.7 and 4.3 exclude both, so neither exists. Reuse of one geometry by many instances
+  is measured in memory only, in
+  [visual-shape-instance-reuse.md](../benchmarks/visual-shape-instance-reuse.md).
 
 ## 16. References
 

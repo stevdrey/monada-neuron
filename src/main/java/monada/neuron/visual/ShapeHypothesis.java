@@ -36,51 +36,15 @@ public record ShapeHypothesis(VisualGeometry geometry, Transform2D pose, double 
 
     /**
      * Renders the hypothesis analytically at {@code n x n}: the canonical geometry mapped through the pose with the
-     * arithmetic of Section 4.4, never a resampled witness mask.
+     * arithmetic of Section 4.4, never a resampled witness mask. It is the {@link InstanceRasterizer} render of an
+     * instance of this geometry at this pose; the instance ordinal is {@code 0}, because a hypothesis ordinal is a
+     * catalogue index and not a draw order.
      *
      * @return the render; {@link VisualRejectionReason#SIZE_UNSUPPORTED} for {@code n} outside {@code [1, 64]};
      *         {@link VisualRejectionReason#TRANSFORM_OUT_OF_RANGE} when the smaller side of the canonical box times
      *         the scale times {@code n} is below two pixels (Section 4.3)
      */
     public Result<BinaryMask> render(int n) {
-        if (n < 1 || n > BinaryMask.MAX_SIZE) {
-            return new Result.Rejected<>(new VisualRejection(VisualRejectionReason.SIZE_UNSUPPORTED));
-        }
-        if (!rendersAtLeastTwoPixels(geometry, pose, n)) {
-            return new Result.Rejected<>(new VisualRejection(VisualRejectionReason.TRANSFORM_OUT_OF_RANGE));
-        }
-        return new Result.Ok<>(new CenterRuleRasterizer().render(geometry.primitive(), pose, n));
-    }
-
-    /** The two pixel rule of Section 4.3 on the smaller side of the canonical bounding box. */
-    static boolean rendersAtLeastTwoPixels(VisualGeometry geometry, Transform2D pose, int n) {
-        return smallerSide(geometry) * pose.scale() * n >= 2;
-    }
-
-    /**
-     * The smallest pose scale that passes {@link #rendersAtLeastTwoPixels}, so a pose search bounded below by it
-     * never settles on a pose the two pixel rule then discards.
-     */
-    static double minimumScale(VisualGeometry geometry, int n) {
-        double smaller = smallerSide(geometry);
-        double scale = 2 / (smaller * n);
-        while (smaller * scale * n < 2) {
-            scale = Math.nextUp(scale);
-        }
-        return scale;
-    }
-
-    private static double smallerSide(VisualGeometry geometry) {
-        BoundingBox box = switch (geometry.primitive()) {
-            case Composite composite -> {
-                BoundingBox union = BoundingBox.of(composite.parts().getFirst());
-                for (ShapePrimitive part : composite.parts()) {
-                    union = union.union(BoundingBox.of(part));
-                }
-                yield union;
-            }
-            case ShapePrimitive primitive -> BoundingBox.of(primitive);
-        };
-        return Math.min(box.maxX() - box.minX(), box.maxY() - box.minY());
+        return new InstanceRasterizer().render(new ShapeInstance(geometry, pose, 0), n);
     }
 }
