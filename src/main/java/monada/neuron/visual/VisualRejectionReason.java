@@ -4,8 +4,9 @@ package monada.neuron.visual;
  * Why a well formed visual value was rejected (contract {@code visual-geometry/1} Section 7).
  *
  * <p>All seven reasons are defined here so later children add none. Issue #143 returns {@link #SIZE_UNSUPPORTED},
- * {@link #CAP_EXCEEDED}, {@link #TRANSFORM_OUT_OF_RANGE} and {@link #BELOW_GRID_RESOLUTION}; the others are first
- * returned by the color and spectral children. No code may depend on the ordinal of a reason.
+ * {@link #CAP_EXCEEDED}, {@link #TRANSFORM_OUT_OF_RANGE} and {@link #BELOW_GRID_RESOLUTION}; issue #145 returns
+ * {@link #SIZE_UNSUPPORTED} and {@link #BELOW_GRID_RESOLUTION}; the others are first returned by the color and
+ * spectral children. No code may depend on the ordinal of a reason.
  */
 public enum VisualRejectionReason {
     /** A width, height or raster size outside {@code [1, 64]}. */
@@ -22,7 +23,8 @@ public enum VisualRejectionReason {
     TRANSFORM_OUT_OF_RANGE,
     /**
      * A shape that the bounded {@code 2^-12} grid cannot hold once snapped: a feature collapses to nothing, a
-     * triangle does not stay canonical, or a composite hole lands beyond the {@code 2^28} numerator bound.
+     * triangle does not stay canonical, or a composite hole lands beyond the {@code 2^28} numerator bound. Also a
+     * contour whose vertices are not pixel corners of the requested {@code n x n} raster (issue #145).
      */
     BELOW_GRID_RESOLUTION
 }

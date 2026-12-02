@@ -630,7 +630,7 @@ data never travels inside a `Signal`. All artifacts are cycle-local and bounded,
 and memory, recall and ranking stay in Monada Resonance Store. Binding stop/go gates decide whether later issues proceed;
 G3 is no-go, so cycle integration exists only as the experimental opt-in of contract `/2`, never as a default.
 
-## Visual Geometry Research Extension (experimental; geometry contracts and primitive fitter)
+## Visual Geometry Research Extension (experimental; geometry contracts, primitive fitter, contour and SDF views)
 
 Epic #138 researches a geometry first visual path that keeps an object's canonical shape apart from its instances
 (position, size, pose), its appearance (RGB color, alpha, texture) and its 2D spatial spectrum, then measures how well
@@ -645,8 +645,13 @@ adds the fixture corpus in `monada-neuron-evaluation`. Issue #144 adds the deter
 `PrimitiveFitter`: a mask, with an optional host supplied `Annotation` of part and hole kinds, becomes a ranked list
 of `ShapeHypothesis` values (canonical geometry plus separate pose, scored by IoU) or a typed `Abstain`. It fits
 geometry and never recognizes objects; its thresholds were selected on the validation split
-([visual-primitive-fitter.md](benchmarks/visual-primitive-fitter.md)). Every other name below is still a sketch owned
-by one of issues #145 to #151.
+([visual-primitive-fitter.md](benchmarks/visual-primitive-fitter.md)). Issue #145 adds two derived, lossless views of a
+mask: `Contour`, the pixel edge rings of each 8 connected foreground component and each enclosed 4 connected
+background component (holes), and `SignedDistanceField`, distances to those rings at pixel centers clamped to
+`±4 px`. Every `Contour` value is the canonical contour of some mask, so a malformed or ambiguous ring set is refused
+at construction; both views reproduce all 144 fixture masks exactly
+([visual-contour-sdf.md](benchmarks/visual-contour-sdf.md)). Every other name below is still a sketch owned by one of
+issues #146 to #151.
 
 ```text
 Host or evaluation runner -> BinaryMask | RgbaImage | Annotation   (typed, caller owned; no Signal, no stage)

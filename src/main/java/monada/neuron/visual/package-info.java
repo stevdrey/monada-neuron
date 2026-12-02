@@ -1,6 +1,6 @@
 /**
  * Experimental, opt in visual geometry contracts of Visual Experiment 1 ({@code visual-geometry/1},
- * {@code docs/specs/visual-geometry-v1.md}, ADR 0053, issues #143 and #144).
+ * {@code docs/specs/visual-geometry-v1.md}, ADR 0053, issues #143, #144 and #145).
  *
  * <p>The package keeps three things apart. <b>Geometry</b> is a {@link monada.neuron.visual.ShapePrimitive}
  * ({@link monada.neuron.visual.Circle}, {@link monada.neuron.visual.Square}, {@link monada.neuron.visual.Triangle},
@@ -14,6 +14,13 @@
  * annotated kinds, and returns ranked {@link monada.neuron.visual.ShapeHypothesis} values or a typed
  * {@link monada.neuron.visual.FitResult.Abstain}. A hypothesis is a geometric fit scored by IoU, never a recognized
  * object.
+ *
+ * <p><b>Contours and distance fields</b> (issue #145). {@link monada.neuron.visual.Contour} is the lossless pixel edge
+ * view of a square mask: one outer ring per 8 connected foreground component and one hole ring per enclosed 4
+ * connected background component, with a fixed orientation, start vertex and ring order, so equal masks give equal
+ * contours. {@link monada.neuron.visual.SignedDistanceField} samples the distance to those rings at pixel centers,
+ * negative inside, clamped to {@code ±4} pixels; its sign reproduces the mask. Both are views of pixels, not
+ * geometries and never labels.
  *
  * <p><b>Coordinates.</b> Unit square, origin top left, {@code y} down, pixel centers at {@code (x + 0.5) / N},
  * rotation positive clockwise on screen. Shape parameters are multiples of {@code 2^-12}, and geometry equality is

@@ -48,6 +48,8 @@ class FixtureLeakageScanTest {
      * same pull request that needs it, where a reviewer sees it.
      */
     private static final List<String> ALLOWED = List.of(
+            // Issue #145: H-G2 (contour and SDF inversion) is a lossless check of Section 8.10 and runs on every split.
+            "monada-neuron-evaluation/src/test/java/monada/neuron/evaluation/geometry/ContourEvaluationTest.java",
             "monada-neuron-evaluation/src/test/java/monada/neuron/evaluation/visual/CompositeGoldDerivationTest.java",
             "monada-neuron-evaluation/src/test/java/monada/neuron/evaluation/visual/FixtureCataloguePinTest.java",
             "monada-neuron-evaluation/src/test/java/monada/neuron/evaluation/visual/FixtureLeakageScanTest.java",
