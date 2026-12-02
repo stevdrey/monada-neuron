@@ -62,15 +62,20 @@ public final class PolygonBaseline {
         return bytes;
     }
 
-    /** The Douglas Peucker baseline of Section 12 for a contour traced at size {@code n}. */
+    /**
+     * The Douglas Peucker baseline of Section 12 for a contour traced at size {@code n}.
+     *
+     * @throws IllegalArgumentException when some vertex is not exactly a pixel corner {@code k / n} of an
+     *                                  {@code n x n} raster
+     */
     public Simplified douglasPeucker(Contour contour, int n) {
         List<long[]> rings = new ArrayList<>();
         int vertices = 0;
         for (Contour.Ring ring : contour.rings()) {
             long[] corners = new long[2 * ring.vertexCount()];
             for (int i = 0; i < ring.vertexCount(); i++) {
-                corners[2 * i] = Math.round(ring.x(i) * n);
-                corners[2 * i + 1] = Math.round(ring.y(i) * n);
+                corners[2 * i] = corner(ring.x(i), n);
+                corners[2 * i + 1] = corner(ring.y(i), n);
             }
             long[] simplified = simplify(corners);
             rings.add(simplified);
@@ -108,8 +113,7 @@ public final class PolygonBaseline {
         boolean[] keep = new boolean[count];
         keep[0] = true;
         keep[far] = true;
-        chain(ring, 0, far, keep);
-        chain(ring, far, count, keep);
+        chains(ring, far, keep);
         int kept = 0;
         for (boolean k : keep) {
             kept += k ? 1 : 0;
@@ -125,31 +129,58 @@ public final class PolygonBaseline {
         return simplified;
     }
 
-    /** Douglas Peucker between vertex {@code from} and vertex {@code to} (index {@code count} is vertex 0 again). */
-    private void chain(long[] ring, int from, int to, boolean[] keep) {
-        if (to - from < 2) {
-            return;
-        }
+    /**
+     * Douglas Peucker on the chains {@code [0, far]} and {@code [far, count]} (index {@code count} is vertex 0 again),
+     * with an explicit stack of {@code (from, to)} ranges instead of recursion, so a long ring cannot overflow the
+     * thread stack. The kept set does not depend on the order ranges are processed in.
+     */
+    private void chains(long[] ring, int far, boolean[] keep) {
         int count = ring.length / 2;
-        double ax = ring[2 * from];
-        double ay = ring[2 * from + 1];
-        double bx = ring[2 * (to % count)];
-        double by = ring[2 * (to % count) + 1];
-        int best = -1;
-        double bestDistance = 0.5;
-        for (int i = from + 1; i < to; i++) {
-            double d = segmentDistance(ring[2 * i], ring[2 * i + 1], ax, ay, bx, by);
-            if (d > bestDistance) {
-                bestDistance = d;
-                best = i;
+        // Every push splits a range at a distinct interior vertex, so at most count + 2 ranges are pending.
+        int[] stack = new int[2 * (count + 2)];
+        int top = 0;
+        stack[top++] = 0;
+        stack[top++] = far;
+        stack[top++] = far;
+        stack[top++] = count;
+        while (top > 0) {
+            int to = stack[--top];
+            int from = stack[--top];
+            if (to - from < 2) {
+                continue;
             }
+            double ax = ring[2 * from];
+            double ay = ring[2 * from + 1];
+            double bx = ring[2 * (to % count)];
+            double by = ring[2 * (to % count) + 1];
+            int best = -1;
+            double bestDistance = 0.5;
+            for (int i = from + 1; i < to; i++) {
+                double d = segmentDistance(ring[2 * i], ring[2 * i + 1], ax, ay, bx, by);
+                if (d > bestDistance) {
+                    bestDistance = d;
+                    best = i;
+                }
+            }
+            if (best < 0) {
+                continue;
+            }
+            keep[best] = true;
+            stack[top++] = from;
+            stack[top++] = best;
+            stack[top++] = best;
+            stack[top++] = to;
         }
-        if (best < 0) {
-            return;
+    }
+
+    /** The exact pixel corner {@code k} of a vertex value {@code k / n}, as {@code Contour.rasterize} requires. */
+    private long corner(double value, int n) {
+        long k = Math.round(value * n);
+        if (k < 0 || k > n || (double) k / n != value) {
+            throw new IllegalArgumentException("vertex " + value + " is not a pixel corner of a " + n + "x" + n
+                    + " raster");
         }
-        keep[best] = true;
-        chain(ring, from, best, keep);
-        chain(ring, best, to, keep);
+        return k;
     }
 
     private double segmentDistance(double px, double py, double ax, double ay, double bx, double by) {

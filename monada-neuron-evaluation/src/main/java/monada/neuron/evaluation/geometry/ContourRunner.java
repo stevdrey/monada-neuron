@@ -15,6 +15,7 @@ import java.util.Locale;
 import monada.neuron.evaluation.visual.FixtureGroup;
 import monada.neuron.evaluation.visual.FixtureSplit;
 import monada.neuron.evaluation.visual.VisualFixtureCorpus;
+import monada.neuron.visual.BinaryMask;
 import monada.neuron.visual.Contour;
 
 /**
@@ -26,7 +27,7 @@ import monada.neuron.visual.Contour;
  * validation only; the test split stays single use for issue #151.
  *
  * <p>Exit status {@code 0} when H-G2 holds on every mask and the second run reproduces the digest, {@code 1} when not,
- * {@code 2} on a usage or I/O error.
+ * {@code 2} on a usage or I/O error or when the fixture corpus cannot be loaded or evaluated.
  */
 public final class ContourRunner {
 
@@ -44,19 +45,27 @@ public final class ContourRunner {
             return 2;
         }
         Path outputDir = Path.of(args[1]);
-        VisualFixtureCorpus corpus = VisualFixtureCorpus.open();
-        // Every split for the lossless checks (Section 8.10); the evaluation computes no lossy baseline on test.
-        List<ContourEvaluation.MaskCase> cases = evaluation.cases(corpus.loadEverySplitForLosslessChecks());
-
-        List<ContourEvaluation.Evaluated> cold = evaluation.evaluate(cases);
-        List<ContourEvaluation.Evaluated> warm = evaluation.evaluate(cases);
+        VisualFixtureCorpus corpus;
+        List<ContourEvaluation.Evaluated> cold;
+        List<ContourEvaluation.Evaluated> warm;
+        try {
+            corpus = VisualFixtureCorpus.open();
+            // Every split for the lossless checks (Section 8.10); the evaluation computes no lossy baseline on test.
+            List<ContourEvaluation.MaskCase> cases = evaluation.cases(corpus.loadEverySplitForLosslessChecks());
+            cold = evaluation.evaluate(cases);
+            warm = evaluation.evaluate(cases);
+        } catch (RuntimeException e) {
+            err.println("cannot load or evaluate the fixtures: " + e);
+            return 2;
+        }
         String digest = digest(cold);
         boolean deterministic = digest.equals(digest(warm));
         long holding = warm.stream().filter(e -> e.lossless().holds()).count();
+        long upsampled = warm.stream().filter(e -> e.lossless().upsampledMismatches() >= 0).count();
         boolean go = holding == warm.size() && deterministic;
 
         List<String> lines = new ArrayList<>();
-        header(lines, corpus, digest, deterministic, go, holding, warm.size());
+        header(lines, corpus, digest, deterministic, go, holding, upsampled, warm.size());
         hypothesis(lines, warm);
         storage(lines, warm);
         baselines(lines, warm);
@@ -81,7 +90,7 @@ public final class ContourRunner {
     }
 
     private void header(List<String> lines, VisualFixtureCorpus corpus, String digest, boolean deterministic,
-                        boolean go, long holding, int masks) {
+                        boolean go, long holding, long upsampled, int masks) {
         Runtime runtime = Runtime.getRuntime();
         lines.add("# Contour and signed distance field evaluation (issue #145)");
         lines.add("");
@@ -94,7 +103,8 @@ public final class ContourRunner {
                 + " lossy baselines on train and validation only |");
         lines.add("| H-G2 | " + (go ? "HOLDS" : "REFUTED") + ": " + holding + " of " + masks
                 + " masks invert exactly and match the reference; determinism " + (deterministic ? "exact" : "FAILED")
-                + " |");
+                + "; x2 resolution check on " + upsampled + " of " + masks
+                + " masks (32 px only: a 64 px mask cannot double within 64) |");
         lines.add("| Thresholds (Section 9.2) | contour re rasterization exact; SDF sign exact; SDF versus brute force "
                 + "`" + ContourEvaluation.SDF_TOLERANCE + " px`; band `±4 px` |");
         lines.add("| Result digest | `" + digest + "` |");
@@ -274,14 +284,20 @@ public final class ContourRunner {
                 + number(sorted[sorted.length - 1] / 1e3, 1);
     }
 
-    /** SHA-256 over every contour vertex, hole flag and SDF sample, in case order. */
+    /**
+     * SHA-256, in case order, over each label (length prefixed), the ring and vertex counts, every contour vertex,
+     * hole flag and SDF sample, the lossless measurements, and the lossy baselines with the polygon raster: everything
+     * {@code report.md} prints.
+     */
     private String digest(List<ContourEvaluation.Evaluated> evaluated) {
         try {
             MessageDigest sha = MessageDigest.getInstance("SHA-256");
             for (ContourEvaluation.Evaluated e : evaluated) {
-                sha.update(e.maskCase().label().getBytes(StandardCharsets.UTF_8));
+                text(sha, e.maskCase().label());
+                update(sha, e.contour().rings().size());
                 for (Contour.Ring ring : e.contour().rings()) {
                     sha.update((byte) (ring.hole() ? 1 : 0));
+                    update(sha, ring.vertexCount());
                     for (double value : ring.xy()) {
                         update(sha, Double.doubleToLongBits(value));
                     }
@@ -289,11 +305,27 @@ public final class ContourRunner {
                 for (double sample : e.field().distances()) {
                     update(sha, Double.doubleToLongBits(sample));
                 }
+                text(sha, e.lossless().toString());
+                text(sha, String.valueOf(e.lossy()));
+                if (e.lossy() != null) {
+                    BinaryMask polygon = e.lossy().polygon().mask();
+                    for (int y = 0; y < polygon.height(); y++) {
+                        for (int x = 0; x < polygon.width(); x++) {
+                            sha.update((byte) (polygon.get(x, y) ? 1 : 0));
+                        }
+                    }
+                }
             }
             return HexFormat.of().formatHex(sha.digest());
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("every Java platform provides SHA-256", e);
         }
+    }
+
+    private void text(MessageDigest sha, String value) {
+        byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+        update(sha, bytes.length);
+        sha.update(bytes);
     }
 
     private void update(MessageDigest sha, long bits) {

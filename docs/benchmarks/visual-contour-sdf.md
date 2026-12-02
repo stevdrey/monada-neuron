@@ -220,5 +220,5 @@ mkdir -p monada-neuron-evaluation/build/reports/jmh
 | JMH settings | above |
 | `cwebp` version | not used |
 | Neuron commit | `db4b3c7-dirty` (the uncommitted change of issue #145 on top of `db4b3c7`) |
-| Determinism | exact: `8e8ab5a6ce743e803206a36d95bdca8ff7e504fc42d699a008dcf5c6b75e5e77` (SHA-256 of every contour vertex, hole flag and SDF sample) from two fresh JVM runs and from two evaluations within each run; `ContourEvaluationTest` repeats the in JVM check |
+| Determinism | exact: `cea34095b88b71195013ca646058fa5718994a9a7209f2c06ec48128b8b1377e` (SHA-256 of every label, ring and vertex count, contour vertex, hole flag, SDF sample, lossless measurement and lossy baseline with its polygon raster: everything `report.md` prints) from two fresh JVM runs and from two evaluations within each run; `ContourEvaluationTest` repeats the in JVM check |
 | Negative results | the section above |

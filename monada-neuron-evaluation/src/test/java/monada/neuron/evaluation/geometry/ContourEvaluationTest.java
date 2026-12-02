@@ -18,8 +18,10 @@ import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -87,10 +89,14 @@ class ContourEvaluationTest {
         List<ContourEvaluation.Evaluated> again = evaluation.evaluate(cases);
         List<ContourEvaluation.Evaluated> first = evaluated.stream()
                 .filter(e -> e.maskCase().split() == FixtureSplit.VALIDATION).toList();
+        assertFalse(first.isEmpty(), "validation masks");
+        assertEquals(first.size(), again.size());
         for (int i = 0; i < again.size(); i++) {
             assertEquals(first.get(i).contour(), again.get(i).contour());
             assertEquals(first.get(i).field(), again.get(i).field());
             assertEquals(first.get(i).lossless(), again.get(i).lossless());
+            assertNotNull(again.get(i).lossy());
+            assertEquals(first.get(i).lossy(), again.get(i).lossy());
         }
     }
 
@@ -151,6 +157,17 @@ class ContourEvaluationTest {
     }
 
     @Test
+    void douglasPeuckerRejectsASizeWhoseCornersDoNotHoldTheVertices() {
+        // Traced at 4: the vertex 1/4 is no corner of a 3x3 raster, and 1/4 at 2 would silently snap.
+        Contour pixel = contour(mask(4, "....", ".#..", "....", "...."));
+
+        assertAll(
+                () -> assertThrows(IllegalArgumentException.class, () -> polygons.douglasPeucker(pixel, 3)),
+                () -> assertThrows(IllegalArgumentException.class, () -> polygons.douglasPeucker(pixel, 2)),
+                () -> assertEquals(pixel.rasterize(8), new Result.Ok<>(polygons.douglasPeucker(pixel, 8).mask())));
+    }
+
+    @Test
     void douglasPeuckerAtHalfAPixelReproducesSeededRandomBlobsExactlyAnObservationNotAGuarantee() {
         SplittableRandom random = new SplittableRandom(145);
         ContourEvaluation evaluation = new ContourEvaluation();
@@ -175,6 +192,8 @@ class ContourEvaluationTest {
                 () -> assertEquals(0, status, err.toString(StandardCharsets.UTF_8)),
                 () -> assertTrue(report.contains("| H-G2 | HOLDS: 144 of 144"), report.lines().limit(12).toList()
                         .toString()),
+                () -> assertTrue(report.contains("x2 resolution check on 72 of 144 masks"), report.lines().limit(12)
+                        .toList().toString()),
                 () -> assertTrue(Files.readString(directory.resolve("digest.txt")).strip().matches("[0-9a-f]{64}")),
                 () -> assertTrue(Files.exists(directory.resolve("latency.md"))),
                 () -> assertEquals(2, new ContourRunner().execute(new String[] {"--output"}, new PrintStream(out),

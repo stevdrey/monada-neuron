@@ -67,7 +67,9 @@ public final class ContourEvaluation {
      * @param vertices vertices over all rings
      * @param contourMismatches pixels where the re rasterized contour differs from the mask
      * @param upsampledMismatches at twice the size, pixels where the contour's raster and the SDF's sign differ from
-     *                            the mask upsampled by two (a resolution check); {@code -1} above 32 px
+     *                            the mask upsampled by two (a resolution check); {@code -1} above 32 px, where the
+     *                            check is not run (a 64 px mask cannot double within 64) and counts as holding;
+     *                            the report states how many masks ran it
      * @param signMismatches pixels where {@code sdf < 0} differs from the mask
      * @param maxReferenceError largest {@code |sdf - reference|} in pixels
      * @param zeroSamples SDF samples equal to {@code 0} (the contract says none)
