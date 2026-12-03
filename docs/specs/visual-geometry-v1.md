@@ -201,9 +201,10 @@ public record Hypotheses(List<ShapeHypothesis> ranked) implements FitResult {}
 public record ShapeHypothesis(VisualGeometry geometry, Transform2D pose, double score, int ordinal) {}
 public record Abstain(AbstainReason reason) implements FitResult {}
 
-// #145 (proposed, owned by issue #145)
-public record Contour(List<Ring> rings) { static Contour of(BinaryMask m); Result<BinaryMask> rasterize(int n); }
-public record SignedDistanceField(int width, int height, double[] distances) { static Result<SignedDistanceField> of(Contour c, int n); BinaryMask mask(); }
+// #145 (built; refined in Section 15.1)
+public record Contour(List<Ring> rings) { static Result<Contour> of(BinaryMask m); Result<BinaryMask> rasterize(int n); int outerCount(); int holeCount(); }
+public record Ring(double[] xy, boolean hole) { int vertexCount(); double x(int i); double y(int i); }   // nested in Contour; xy copied in and out, -0.0 stored as +0.0
+public final class SignedDistanceField { static Result<SignedDistanceField> of(Contour c, int n); int width(); int height(); double distance(int x, int y); double[] distances(); BinaryMask mask(); }
 
 // #146 (proposed, owned by issue #146); wraps #143's package private Section 4.4 rasterizer core
 public record ShapeInstance(VisualGeometry geometry, Transform2D transform, int ordinal) {}
@@ -1256,6 +1257,26 @@ ADR or verdict.
   (`NO_PRIMITIVE_ABOVE_MARGIN`), so Section 4.9's "exactly those parts and those holes" holds where Section 4.2 keeps
   equal snapped shapes once. The runner keeps wall clock latency in its own file, so the files the determinism row
   covers are byte identical across runs.
+- `/1` (issue #145, before V3, 2026-12-02): the contour and SDF views refine the Section 3.4 sketch without changing
+  a fixture, threshold, gold value or decision rule. `Contour.of` returns `Result<Contour>`: a mask that is not
+  square is `SIZE_UNSUPPORTED`, because vertices are corners divided by one `N`. The `Contour` constructor accepts
+  only rings that are the canonical contour of some mask: it finds the smallest raster `N0 <= 64` whose corners hold
+  every vertex, fills the rings there and traces the result again, and throws `IllegalArgumentException` when the two
+  differ (crossing, overlapping, misoriented, misordered or unassigned rings, a hole without its outer ring). A `Ring`
+  throws on its own for an odd or short array, a value outside `[0, 1]`, an edge that is not axis aligned, a vertex
+  that does not turn, a zero shoelace sum (zero area), a sign that disagrees with its hole flag or a start that is
+  not the unique minimum `(y, x)` vertex, and stores `-0.0` as `+0.0`. `rasterize(n)` and `SignedDistanceField.of(c, n)` return
+  `BELOW_GRID_RESOLUTION` when a vertex is not a pixel corner at size `n` (the contour of a 64x64 mask at `n = 32`),
+  because a center could then lie on an edge; at a multiple of the traced size they give the upsampled mask and its
+  field. Section 4.5's diagonal rule is made concrete: at a corner where two foreground pixels touch only diagonally
+  the walk turns left, onto the other pixel, so the ring touches itself there and the two background pixels stay
+  apart. `SignedDistanceField` is a final class with this factory only (a public record constructor could not return
+  `SIZE_UNSUPPORTED`), adds `distance(x, y)` and the constant `BAND = 4.0`, and computes the brute force values of
+  Section 4.6 bit for bit with a band limited pass (each segment lowers only the centers within `4 px` of it, exact
+  integer squared distances in half pixels); the brute force reference lives in the tests and the evaluation runner,
+  which check it within the `1e-9 px` row of Section 9.2. Section 12's Douglas Peucker polygon is implemented in
+  `PolygonBaseline` with its re rasterization by the nonzero winding rule; H-G2 and the baselines are reported in
+  [visual-contour-sdf.md](../benchmarks/visual-contour-sdf.md).
 
 ## 16. References
 

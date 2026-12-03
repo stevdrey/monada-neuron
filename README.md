@@ -403,8 +403,9 @@ formats are unchanged. Issue #143 adds the first types, in the opt in package `m
 records, a packed binary mask, a canonical geometry and its separate pose. Issue #142 adds the regenerated fixture
 corpus, and issue #144 a deterministic primitive fitter that explains a mask as a posed circle, square or catalogue
 triangle (or, with a host annotation, a composite of them), or abstains with a typed reason; it fits shapes and never
-names objects ([evidence](docs/benchmarks/visual-primitive-fitter.md)). Contours, color and spectra are not
-implemented yet.
+names objects ([evidence](docs/benchmarks/visual-primitive-fitter.md)). Issue #145 adds the lossless `Contour` (pixel
+edge rings with holes, 8 connected foreground) and `SignedDistanceField` views of a mask; both invert to every fixture
+mask exactly ([evidence](docs/benchmarks/visual-contour-sdf.md)). Color and spectra are not implemented yet.
 
 Epic #182 researches a separate, bounded language task: selecting an English or Spanish expression for an ambiguous
 word in context, or abstaining. Its [data feasibility report](docs/experiments/bilingual-sense-feasibility.md)

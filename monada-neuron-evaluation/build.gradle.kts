@@ -403,3 +403,11 @@ tasks.register<JavaExec>("runPrimitiveFitterEvaluation") {
     mainClass.set("monada.neuron.evaluation.geometry.PrimitiveFitterRunner")
     args("--output-dir", layout.buildDirectory.dir("visual-primitive-fitter").get().asFile.absolutePath)
 }
+
+tasks.register<JavaExec>("runContourEvaluation") {
+    group = "benchmark"
+    description = "Checks H-G2 (contour and SDF inversion) on every visual-fixtures/1 mask and reports the mask, contour, SDF and polygon baselines (Issue #145)"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("monada.neuron.evaluation.geometry.ContourRunner")
+    args("--output-dir", layout.buildDirectory.dir("visual-contour-sdf").get().asFile.absolutePath)
+}
