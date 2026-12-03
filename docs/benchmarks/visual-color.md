@@ -60,7 +60,8 @@ the Resonance Store's fixed dimension `FrequencyVector` frames.
 | null array, null plane, null color space, null image | `IllegalArgumentException` |
 | sample NaN, infinite, negative or above `1`; byte array of the wrong length; planes of different sizes | `IllegalArgumentException` |
 | scalar `toLinear`, `toSrgb`, `toByte` outside `[0, 1]` | `IllegalArgumentException` |
-| a caller writing to its array after (or during) `ImagePlane.of` or `decode`, or to an array returned by `samples()` or `encode` | no effect: inputs are copied before they are checked, outputs are fresh arrays |
+| a caller writing to its array after `ImagePlane.of` or `decode` returns, or to an array returned by `samples()` or `encode` | no effect: inputs are copied (`decode` reads them into fresh planes), outputs are fresh arrays |
+| another thread writing to the input array while `ImagePlane.of` or `decode` runs | no consistent snapshot is promised: keep the input stable until the call returns. `ImagePlane.of` still stores only checked values, because it checks its copy |
 
 ## Results (every split, lossless)
 
@@ -83,8 +84,9 @@ the Resonance Store's fixed dimension `FrequencyVector` frames.
   `0.003035269835488375`; `128 / 255` gives `0.21586050011389926`, not `0.5`) within `1e-15`. They pin channel order,
   the linear branch, the gamma midpoint, alpha `0`, the smallest alpha `1 / 255`, and transparent white.
 
-Transfer function sweep (unit rows of Section 9.2, 101 130 values per direction: a grid of 100 001, 1001 values across
-`[0.04045 / 12.92, + 1e-8]` and the 64 doubles on each side of the breakpoint):
+Transfer function sweep (unit rows of Section 9.2): a shared sweep of 101 130 values (a grid of 100 001, 1001 values
+across `[0.04045 / 12.92, + 1e-8]` and the 64 doubles on each side of the breakpoint), checked in both directions; the
+sRGB first direction also checks the 256 byte values, 101 386 in all:
 
 | Check | Result | Threshold |
 | :--- | :--- | :--- |
@@ -225,5 +227,5 @@ mkdir -p monada-neuron-evaluation/build/reports/jmh
 | JMH settings | above |
 | `cwebp` version | not used |
 | Neuron commit | `977869f-dirty` (the uncommitted change of issue #147 on top of `977869f`) |
-| Determinism | exact: `53002725e3bde48ac999d9130fd75c5373d6a0b4e9b23104fd9944a29d23e578` (SHA-256 of every label, lossless measurement and linear sample, and the transfer sweep: everything `report.md` prints except wall clock) from two fresh JVM runs and from two evaluations within each run; `ColorEvaluationTest` repeats the in JVM check |
+| Determinism | exact: `f346184048ce73aa1ac1f9564fc39b241f198fb1cbc3e63d5a194c7c3c7ef68c` (SHA-256 of every label, lossless measurement and linear sample, and the transfer sweep: everything `report.md` prints except wall clock) from two fresh JVM runs and from two evaluations within each run; `ColorEvaluationTest` repeats the in JVM check |
 | Negative results | the section above |

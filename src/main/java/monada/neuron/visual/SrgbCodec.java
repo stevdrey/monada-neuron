@@ -72,7 +72,8 @@ public final class SrgbCodec {
     /**
      * Decodes interleaved 8 bit sRGB {@code R, G, B, A} bytes with straight alpha.
      *
-     * @param rgba8 {@code 4 · width · height} bytes; read once, not kept
+     * @param rgba8 {@code 4 · width · height} bytes; read once, not kept; keep it unchanged until the call returns, since
+     *              a concurrent write can mix old and new bytes in the result
      * @return {@link Result.Ok} with an {@link ColorSpace#SRGB} image, or {@link VisualRejectionReason#SIZE_UNSUPPORTED}
      *         when the width or height is outside {@code [1, 64]}
      * @throws IllegalArgumentException for a null array and, after the size check, for a length other than

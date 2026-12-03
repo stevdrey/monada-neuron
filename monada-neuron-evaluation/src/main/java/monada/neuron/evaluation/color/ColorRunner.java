@@ -132,7 +132,8 @@ public final class ColorRunner {
         lines.add("| Linear first, inside `[0.04045 / 12.92, + 1e-8]` | " + scientific(transfer.worstInBreakpointWindow())
                 + " | the branch step, about `2.33e-9` (Section 5) |");
         lines.add("| Codec versus the contract formula | " + scientific(transfer.maxReferenceDeviation()) + " | `0` |");
-        lines.add("| Values swept per direction | " + transfer.samples() + " | |");
+        lines.add("| Values swept, sRGB first | " + transfer.srgbFirstSamples() + " | |");
+        lines.add("| Values swept, linear first | " + transfer.linearFirstSamples() + " | |");
         lines.add("");
     }
 

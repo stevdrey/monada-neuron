@@ -120,11 +120,13 @@ public final class ColorEvaluation {
      * @param worstSrgbFirst largest sRGB first round trip error over every byte value and a dense grid
      * @param worstLinearFirst largest linear first round trip error over a dense grid and the breakpoint window
      * @param worstInBreakpointWindow the same, inside {@code [b, b + 1e-8]} with {@code b = 0.04045 / 12.92} only
-     * @param samples how many values were checked in each direction
+     * @param srgbFirstSamples how many values the sRGB first round trip checked: every byte value and the sweep
+     * @param linearFirstSamples how many values the linear first round trip checked: the sweep
      * @param maxReferenceDeviation largest difference between the codec and the reference, both directions
      */
     public record TransferChecks(int bytesIdentical, double worstSrgbFirst, double worstLinearFirst,
-                                 double worstInBreakpointWindow, int samples, double maxReferenceDeviation) {
+                                 double worstInBreakpointWindow, int srgbFirstSamples, int linearFirstSamples,
+                                 double maxReferenceDeviation) {
 
         public boolean holds() {
             return bytesIdentical == 256
@@ -173,9 +175,9 @@ public final class ColorEvaluation {
         int samples = 0;
         for (double c : unitSamples()) {
             samples++;
-            double srgb = SrgbCodec.toLinear(c);
-            worstSrgbFirst = Math.max(worstSrgbFirst, Math.abs(SrgbCodec.toSrgb(srgb) - c));
-            deviation = Math.max(deviation, Math.abs(srgb - referenceToLinear(c)));
+            double linear = SrgbCodec.toLinear(c);
+            worstSrgbFirst = Math.max(worstSrgbFirst, Math.abs(SrgbCodec.toSrgb(linear) - c));
+            deviation = Math.max(deviation, Math.abs(linear - referenceToLinear(c)));
             double encoded = SrgbCodec.toSrgb(c);
             double error = Math.abs(SrgbCodec.toLinear(encoded) - c);
             worstLinearFirst = Math.max(worstLinearFirst, error);
@@ -184,7 +186,8 @@ public final class ColorEvaluation {
             }
             deviation = Math.max(deviation, Math.abs(encoded - referenceToSrgb(c)));
         }
-        return new TransferChecks(identical, worstSrgbFirst, worstLinearFirst, worstInWindow, samples, deviation);
+        return new TransferChecks(identical, worstSrgbFirst, worstLinearFirst, worstInWindow, 256 + samples, samples,
+                deviation);
     }
 
     private Evaluated evaluate(ImageCase imageCase) {
