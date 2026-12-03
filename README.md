@@ -405,7 +405,10 @@ corpus, and issue #144 a deterministic primitive fitter that explains a mask as 
 triangle (or, with a host annotation, a composite of them), or abstains with a typed reason; it fits shapes and never
 names objects ([evidence](docs/benchmarks/visual-primitive-fitter.md)). Issue #145 adds the lossless `Contour` (pixel
 edge rings with holes, 8 connected foreground) and `SignedDistanceField` views of a mask; both invert to every fixture
-mask exactly ([evidence](docs/benchmarks/visual-contour-sdf.md)). Color and spectra are not implemented yet.
+mask exactly ([evidence](docs/benchmarks/visual-contour-sdf.md)). Issue #147 adds color as its own value: bounded
+`ImagePlane` samples in sRGB or linear light, an `RgbaImage` of named `R`, `G`, `B` planes with straight linear alpha,
+and an 8 bit `SrgbCodec`; every fixture image survives decode, linearize and encode byte for byte
+([evidence](docs/benchmarks/visual-color.md)). Spectra are not implemented yet.
 
 Epic #182 researches a separate, bounded language task: selecting an English or Spanish expression for an ambiguous
 word in context, or abstaining. Its [data feasibility report](docs/experiments/bilingual-sense-feasibility.md)
