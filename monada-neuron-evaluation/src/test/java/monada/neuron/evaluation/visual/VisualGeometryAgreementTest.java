@@ -4,13 +4,9 @@ package monada.neuron.evaluation.visual;
 
 import monada.neuron.visual.BinaryMask;
 import monada.neuron.visual.Canonicalized;
-import monada.neuron.visual.Circle;
-import monada.neuron.visual.Composite;
 import monada.neuron.visual.Result;
 import monada.neuron.visual.ShapePrimitive;
-import monada.neuron.visual.Square;
 import monada.neuron.visual.Transform2D;
-import monada.neuron.visual.Triangle;
 import monada.neuron.visual.VisualGeometry;
 import org.junit.jupiter.api.Test;
 
@@ -25,16 +21,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Agreement between the two independent implementations of contract Section 4.4 (spec 0013, AC-10): every gold shape
  * of the corpus is accepted by the constructors of {@code monada.neuron.visual}, is already canonical there, and its
- * 64x64 witness mask equals this module's own render of it at the identity transform, bit for bit. Only this test
- * names a type of {@code monada.neuron.visual}; the generator itself uses none.
+ * 64x64 witness mask equals this module's own render of it at the identity transform, bit for bit. In this package
+ * only this test, {@link ShapeInstanceFixtureReplayTest} and their shared {@link GoldPrimitives} helper name a type of
+ * {@code monada.neuron.visual}; the generator itself uses none.
  */
 class VisualGeometryAgreementTest {
 
     private static final int WITNESS_SIZE = 64;
-    private static final double GRID = 4096.0;
 
     private final FixtureCatalogue catalogue = new FixtureCatalogue();
     private final MaskRenderer masks = new MaskRenderer();
+    private final GoldPrimitives primitives = new GoldPrimitives();
 
     /** Every distinct {@code gold_geometry} value and every {@code gold_layers} geometry, in catalogue order. */
     private Set<GoldShape> goldShapes() {
@@ -46,18 +43,6 @@ class VisualGeometryAgreementTest {
         return shapes;
     }
 
-    private ShapePrimitive primitive(GoldShape shape) {
-        return switch (shape) {
-            case GoldShape.Circle c -> new Circle(c.cx() / GRID, c.cy() / GRID, c.r() / GRID);
-            case GoldShape.Square s -> new Square(s.cx() / GRID, s.cy() / GRID, s.side() / GRID,
-                    s.rotation() / GRID);
-            case GoldShape.Triangle t -> new Triangle(t.x1() / GRID, t.y1() / GRID, t.x2() / GRID, t.y2() / GRID,
-                    t.x3() / GRID, t.y3() / GRID);
-            case GoldShape.Composite c -> new Composite(c.parts().stream().map(this::primitive).toList(),
-                    c.holes().stream().map(this::primitive).toList());
-        };
-    }
-
     @Test
     void theCorpusHasTheExpectedNumberOfDistinctGoldShapes() {
         // Circle, square, T1, T2, T3; the duck and 20 other composites; the two overlapping circle pairs.
@@ -67,7 +52,7 @@ class VisualGeometryAgreementTest {
     @Test
     void everyGoldShapeIsAlreadyCanonicalAndRendersToTheSameWitnessMask() {
         for (GoldShape shape : goldShapes()) {
-            ShapePrimitive primitive = primitive(shape);
+            ShapePrimitive primitive = primitives.primitive(shape);
 
             Result<Canonicalized> result = VisualGeometry.canonicalize(primitive);
 

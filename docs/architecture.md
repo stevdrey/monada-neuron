@@ -650,8 +650,11 @@ mask: `Contour`, the pixel edge rings of each 8 connected foreground component a
 background component (holes), and `SignedDistanceField`, distances to those rings at pixel centers clamped to
 `±4 px`. Every `Contour` value is the canonical contour of some mask, so a malformed or ambiguous ring set is refused
 at construction; both views reproduce all 144 fixture masks exactly
-([visual-contour-sdf.md](benchmarks/visual-contour-sdf.md)). Every other name below is still a sketch owned by one of
-issues #146 to #151.
+([visual-contour-sdf.md](benchmarks/visual-contour-sdf.md)). Issue #146 adds `ShapeInstance`, one placement (pose and
+draw order) of a geometry that many instances share by reference, with typed move, scale and turn operations, and
+`InstanceRasterizer`, the one public render path, which the hypothesis render now calls; reuse is measured in memory
+only ([visual-shape-instance-reuse.md](benchmarks/visual-shape-instance-reuse.md)). Every other name below is still a
+sketch owned by one of issues #147 to #151.
 
 ```text
 Host or evaluation runner -> BinaryMask | RgbaImage | Annotation   (typed, caller owned; no Signal, no stage)

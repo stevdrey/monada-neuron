@@ -46,9 +46,12 @@ import monada.neuron.routing.review.DecisionReview;
 import monada.neuron.routing.review.ReviewNotice;
 import monada.neuron.signal.Signal;
 import monada.neuron.signal.SignalKind;
+import monada.neuron.visual.BinaryMask;
 import monada.neuron.visual.Canonicalized;
 import monada.neuron.visual.Circle;
+import monada.neuron.visual.InstanceRasterizer;
 import monada.neuron.visual.Result;
+import monada.neuron.visual.ShapeInstance;
 import monada.neuron.visual.Transform2D;
 import monada.neuron.visual.VisualGeometry;
 
@@ -167,6 +170,21 @@ public final class ModuleConsumer {
                         && c.pose().equals(new Transform2D(0.25, -0.25, 0.25, 0.0))
                         && c.geometry().canonicalMask().width() == 64,
                 "a posed circle must canonicalize to the unit circle with its pose: " + canonical);
+
+        // Two placements of one geometry (issue #146): the geometry is shared by reference and each renders its own.
+        if (canonical instanceof Result.Ok<Canonicalized>(Canonicalized c)) {
+            var left = new ShapeInstance(c.geometry(), new Transform2D(-0.25, 0.0, 0.5, 0.0), 0);
+            var right = left.translatedBy(0.5, 0.0);
+            var rasterizer = new InstanceRasterizer();
+            require(right instanceof Result.Ok<ShapeInstance>(ShapeInstance moved)
+                            && moved.geometry() == left.geometry() && moved.ordinal() == 0
+                            && moved.transform().equals(new Transform2D(0.25, 0.0, 0.5, 0.0))
+                            && rasterizer.render(left, 32) instanceof Result.Ok<BinaryMask>(BinaryMask first)
+                            && rasterizer.render(moved, 32) instanceof Result.Ok<BinaryMask>(BinaryMask second)
+                            && first.cardinality() > 0 && first.cardinality() == second.cardinality()
+                            && !first.equals(second),
+                    "two instances of one geometry must share it and render two different masks: " + right);
+        }
 
         System.out.println("[module-consumer] " + self.getName() + " reads " + neuron.getName()
                 + " (automatic=" + neuron.getDescriptor().isAutomatic() + ", location="

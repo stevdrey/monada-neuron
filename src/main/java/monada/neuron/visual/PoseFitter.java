@@ -60,7 +60,7 @@ final class PoseFitter {
      * The best pose of {@code candidate} on an {@code n x n} raster, seeded from {@code seed}.
      *
      * @param deepSeed whether to add the inscribed disc seed (circles and squares inside a union of parts)
-     * @param minScale the smallest scale searched: {@link ShapeHypothesis#minimumScale} for a pose that is reported
+     * @param minScale the smallest scale searched: {@link InstanceRasterizer#minimumScale} for a pose that is reported
      *                 (the two pixel rule of Section 4.3), {@code 0.5 / n} for a composite part, whose floor
      *                 applies to the whole composite instead
      */
