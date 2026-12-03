@@ -70,10 +70,10 @@ class ShapeInstanceFixtureReplayTest {
                     g.rotation()), replayed);
 
             int n = fixture.row().size();
-            if (!(rasterizer.render(instance, n) instanceof Result.Ok<BinaryMask>(BinaryMask mask))) {
-                fail(name + " did not render");
-                return;
-            }
+            BinaryMask mask = switch (rasterizer.render(instance, n)) {
+                case Result.Ok<BinaryMask>(BinaryMask rendered) -> rendered;
+                case Result.Rejected<BinaryMask> rejected -> fail(name + " did not render: " + rejected);
+            };
             byte[] pixels = fixture.pixels();
             assertEquals(n, mask.width(), name);
             assertEquals(n, mask.height(), name);

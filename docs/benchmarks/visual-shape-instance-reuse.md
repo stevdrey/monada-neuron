@@ -59,7 +59,7 @@ before and right after the run.
 | CPU | Apple M2 Pro, 10 logical CPUs, NEON (the benchmark is single threaded) |
 | Memory | 16.0 GiB |
 | Load average (1, 5, 15 min) | 6.82 4.18 3.49 before, 2.60 2.68 2.92 after: the run started right after a full test run on a desktop machine. Allocation per operation does not depend on load; the times do |
-| Neuron revision | `db4b3c70f4c2e868f2c30aa49ec479b78eca37d1` plus the uncommitted #146 change; SHA-256 prefixes `ShapeInstanceReuseBenchmark.java` `a79fbd113d8b1ed2`, `ShapeInstance.java` `0498c0952c87513f`, `InstanceRasterizer.java` `1c52467a4f74b7c6` |
+| Neuron revision | `db4b3c70f4c2e868f2c30aa49ec479b78eca37d1` plus the uncommitted #146 change (the run predates the rebase of #146 onto #145, which changed none of the three measured files); SHA-256 prefixes `ShapeInstanceReuseBenchmark.java` `a79fbd113d8b1ed2`, `ShapeInstance.java` `0498c0952c87513f`, `InstanceRasterizer.java` `1c52467a4f74b7c6` |
 
 ## Results
 
@@ -104,9 +104,11 @@ Reading the table:
   size of a copy is 692 bytes, 10.2 times the reference arm. The claim below uses the measured values and the
   thresholds of the spec, and holds on the computed value as well.
 - The raster arm keeps 172 bytes per instance at 32x32 and 556 at 64x64 by the count. The measured values are 56
-  bytes higher at one geometry at both sizes, which is the size of a `Transform2D` and a `Result.Ok`; no profiler
-  run confirms that those two are the difference. At five geometries the measured value is higher still, and that
-  gap is not explained here.
+  bytes higher at one geometry at both sizes. That excess is short lived allocation on the render path and is not
+  attributed: the candidates are the `ShapeInstance` (24 bytes), its `Transform2D`, the `Result.Ok`, the
+  rasterizer's `Placement` (56 bytes on its own) and its compiled point test, and escape analysis decides which of
+  them are allocated at all. No allocation profiler was run, so do not budget on any one of them. At five
+  geometries the measured value is higher still, and that gap is not explained here.
 
 ### Time
 
@@ -132,8 +134,10 @@ rows.
 | 64 | 12.87 to 13.18 µs (errors up to ± 0.52) | 18.94 to 18.99 µs (errors up to ± 0.19) | 624 B |
 
 The render is the same work in both columns (one `T3` at pose 5), yet it is about 1.4 times slower in forks whose
-setup canonicalized five kinds of shape. The cause is not measured; the numbers are reported as a range and no
-statement rests on the difference. The contract's budget for one render at 64x64 is 1 ms (Section 9.2, reported,
+setup canonicalized five kinds of shape. The cause is not measured. A likely one is a type profile effect: after
+that setup the JIT has seen several primitive kinds at the point test call site, so the call is no longer to one
+known type, and the one geometry column is then the best case. The numbers are reported as a range and no statement
+rests on the difference. The contract's budget for one render at 64x64 is 1 ms (Section 9.2, reported,
 not gated). The slowest measured case is 18.99 µs, about 53 times under it, so the follow up of spec 0015 (evaluate
 the pixel window of #144 when the full scan exceeds the budget) is not triggered.
 

@@ -185,6 +185,30 @@ class ShapeInstanceTest {
         }
     }
 
+    // covers: AC-5 (the range is open at -π: one step past π lands just above -π, exactly)
+    @Test
+    void aTurnOneStepPastPiLandsJustAboveMinusPi() {
+        ShapeInstance half = new ShapeInstance(t3, new Transform2D(0, 0, 0.75, Math.PI), 0);
+
+        double rotation = ok(half.rotatedBy(Math.ulp(Math.PI))).transform().rotation();
+
+        assertEquals(-Math.nextDown(Math.PI), rotation);
+        assertTrue(rotation > -Math.PI);
+    }
+
+    // covers: AC-3, AC-4 (a rejected operation leaves the receiver as it was, and it stays usable)
+    @Test
+    void aRejectedOperationLeavesTheInstanceUnchanged() {
+        Transform2D pose = new Transform2D(1.5, -0.5, Double.MIN_VALUE, 1);
+        ShapeInstance instance = new ShapeInstance(t3, pose, 9);
+
+        assertEquals(VisualRejectionReason.TRANSFORM_OUT_OF_RANGE, rejection(instance.translatedBy(1, 0)));
+        assertEquals(VisualRejectionReason.TRANSFORM_OUT_OF_RANGE, rejection(instance.scaledBy(0.25)));
+
+        assertEquals(new ShapeInstance(t3, pose, 9), instance);
+        assertEquals(new Transform2D(2, -0.5, Double.MIN_VALUE, 1), ok(instance.translatedBy(0.5, 0)).transform());
+    }
+
     @Test
     void fourQuarterTurnsComeBackToTheStart() {
         ShapeInstance turned = new ShapeInstance(t3, BASE_POSE, 0);

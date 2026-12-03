@@ -5,6 +5,7 @@ package monada.neuron.evaluation.jmh;
 import monada.neuron.visual.BinaryMask;
 import monada.neuron.visual.Result;
 import monada.neuron.visual.ShapeInstance;
+import monada.neuron.visual.Triangle;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -14,6 +15,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.fail;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ShapeInstanceReuseBenchmarkTest {
@@ -74,8 +76,12 @@ class ShapeInstanceReuseBenchmarkTest {
     void theRenderArmReturnsOneCompleteMask() {
         Result<BinaryMask> result = benchmark(5, 8, 32).renderOneInstance();
 
-        var ok = assertInstanceOf(Result.Ok.class, result);
-        assertEquals(32, ((BinaryMask) ok.value()).width());
+        BinaryMask mask = switch (result) {
+            case Result.Ok<BinaryMask>(BinaryMask rendered) -> rendered;
+            case Result.Rejected<BinaryMask> rejected -> fail("the render arm was rejected: " + rejected);
+        };
+        assertEquals(32, mask.width());
+        assertEquals(32, mask.height());
     }
 
     @Test
@@ -84,6 +90,6 @@ class ShapeInstanceReuseBenchmarkTest {
 
         assertEquals(256, instances.length);
         assertEquals(1, distinctGeometryObjects(instances));
-        assertTrue(instances[0].geometry().primitive().toString().startsWith("Triangle"));
+        assertInstanceOf(Triangle.class, instances[0].geometry().primitive());
     }
 }

@@ -206,7 +206,7 @@ public record Contour(List<Ring> rings) { static Result<Contour> of(BinaryMask m
 public record Ring(double[] xy, boolean hole) { int vertexCount(); double x(int i); double y(int i); }   // nested in Contour; xy copied in and out, -0.0 stored as +0.0
 public final class SignedDistanceField { static Result<SignedDistanceField> of(Contour c, int n); int width(); int height(); double distance(int x, int y); double[] distances(); BinaryMask mask(); }
 
-// #146 (proposed, owned by issue #146); wraps #143's package private Section 4.4 rasterizer core
+// #146 (built; refined in Section 15.1); wraps #143's package private Section 4.4 rasterizer core
 public record ShapeInstance(VisualGeometry geometry, Transform2D transform, int ordinal) { Result<ShapeInstance> translatedBy(double dx, double dy); Result<ShapeInstance> scaledBy(double factor); Result<ShapeInstance> rotatedBy(double radians); }
 public final class InstanceRasterizer { Result<BinaryMask> render(ShapeInstance i, int n); }
 
