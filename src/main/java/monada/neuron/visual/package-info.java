@@ -1,6 +1,6 @@
 /**
  * Experimental, opt in visual geometry contracts of Visual Experiment 1 ({@code visual-geometry/1},
- * {@code docs/specs/visual-geometry-v1.md}, ADR 0053, issues #143, #144, #145, #146 and #147).
+ * {@code docs/specs/visual-geometry-v1.md}, ADR 0053, issues #143 to #148).
  *
  * <p>The package keeps three things apart. <b>Geometry</b> is a {@link monada.neuron.visual.ShapePrimitive}
  * ({@link monada.neuron.visual.Circle}, {@link monada.neuron.visual.Square}, {@link monada.neuron.visual.Triangle},
@@ -37,6 +37,16 @@
  * display primaries with a transfer function, never wavelengths of light. {@link monada.neuron.visual.SrgbCodec} owns
  * the transfer functions of IEC 61966-2-1 and the 8 bit interleaved codec; decoding then encoding is byte exact.
  *
+ * <p><b>Spatial spectra</b> (issue #148). {@link monada.neuron.visual.Dft2d} is the scalar reference DFT2D of one
+ * plane: separable (rows, then columns), unnormalized forward with a negative exponent, {@code 1 / (W · H)} on the
+ * inverse, no window, any size up to 64x64, rectangular and non power of two included. A
+ * {@link monada.neuron.visual.Spectrum2D} keeps the full complex plane with its provenance: the
+ * {@link monada.neuron.visual.SpatialBasis}, the source {@link monada.neuron.visual.ColorSpace} (never linearized by
+ * the transform) and the source {@link monada.neuron.visual.ImageChannel}. Bin {@code (u, v)} is cycles per image
+ * width and height, never a frequency of light. {@link monada.neuron.visual.RgbaSpectrum} applies the transform per
+ * named channel, and {@link monada.neuron.visual.Inverse} returns the clamped plane with its overshoot and imaginary
+ * residue.
+ *
  * <p><b>Coordinates.</b> Unit square, origin top left, {@code y} down, pixel centers at {@code (x + 0.5) / N},
  * rotation positive clockwise on screen. Shape parameters are multiples of {@code 2^-12}, and geometry equality is
  * exact on those snapped values.
@@ -44,7 +54,7 @@
  * <p><b>Failure model.</b> A malformed value (null, NaN, off the grid, degenerate) is a caller bug and throws
  * {@link java.lang.IllegalArgumentException}. A valid value outside a limit comes back as
  * {@link monada.neuron.visual.Result.Rejected} with a {@link monada.neuron.visual.VisualRejectionReason}. No
- * operation returns a partial result. Everything is bounded (64x64 pixels, 16 parts, 16 holes), immutable,
+ * operation returns a partial result. Everything is bounded (64x64 pixels or bins, 16 parts, 16 holes), immutable,
  * deterministic and single threaded.
  *
  * <p><b>Boundaries.</b> Using the package is the opt in: no stage, no default composition and no other core package

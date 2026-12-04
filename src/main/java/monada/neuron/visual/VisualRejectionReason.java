@@ -5,9 +5,9 @@ package monada.neuron.visual;
  *
  * <p>All seven reasons are defined here so later children add none. Issue #143 returns {@link #SIZE_UNSUPPORTED},
  * {@link #CAP_EXCEEDED}, {@link #TRANSFORM_OUT_OF_RANGE} and {@link #BELOW_GRID_RESOLUTION}; issue #145 returns
- * {@link #SIZE_UNSUPPORTED} and {@link #BELOW_GRID_RESOLUTION}; issue #147 returns {@link #SIZE_UNSUPPORTED} and
- * {@link #COLOR_SPACE_MISMATCH}; the others are first returned by the spectral children. No code may depend on the
- * ordinal of a reason.
+ * {@link #SIZE_UNSUPPORTED} and {@link #BELOW_GRID_RESOLUTION}; issues #147 and #148 return {@link #SIZE_UNSUPPORTED}
+ * and {@link #COLOR_SPACE_MISMATCH}; the others are first returned by issue #149. No code may depend on the ordinal of
+ * a reason.
  */
 public enum VisualRejectionReason {
     /** A width, height or raster size outside {@code [1, 64]}. */
@@ -20,7 +20,7 @@ public enum VisualRejectionReason {
     CAP_EXCEEDED,
     /**
      * Planes or images whose color spaces do not match: color planes in two color spaces, or an alpha plane that is
-     * not linear (issue #147).
+     * not linear (issue #147), or an alpha spectrum whose source is not linear (issue #148).
      */
     COLOR_SPACE_MISMATCH,
     /** A pose translation outside {@code [-1, 2]}, or a render below two pixels. */
