@@ -650,13 +650,16 @@ mask: `Contour`, the pixel edge rings of each 8 connected foreground component a
 background component (holes), and `SignedDistanceField`, distances to those rings at pixel centers clamped to
 `±4 px`. Every `Contour` value is the canonical contour of some mask, so a malformed or ambiguous ring set is refused
 at construction; both views reproduce all 144 fixture masks exactly
-([visual-contour-sdf.md](benchmarks/visual-contour-sdf.md)). Issue #147 adds color, kept apart from geometry and from
-spectra: `ImagePlane` (one contiguous row major `double` plane, samples in `[0, 1]`, tagged `SRGB` or `LINEAR`),
+([visual-contour-sdf.md](benchmarks/visual-contour-sdf.md)). Issue #146 adds `ShapeInstance`, one placement (pose and
+draw order) of a geometry that many instances share by reference, with typed move, scale and turn operations, and
+`InstanceRasterizer`, the one public render path, which the hypothesis render now calls; reuse is measured in memory
+only ([visual-shape-instance-reuse.md](benchmarks/visual-shape-instance-reuse.md)).
+Issue #147 adds color, kept apart from geometry and from spectra: `ImagePlane` (one contiguous row major `double` plane, samples in `[0, 1]`, tagged `SRGB` or `LINEAR`),
 `RgbaImage` (named `R`, `G`, `B` planes in one color space plus a straight, linear alpha plane; mixed color spaces are
 a typed `COLOR_SPACE_MISMATCH`) and `SrgbCodec` (the IEC 61966-2-1 transfer functions and the 8 bit interleaved codec).
 The channels are display primaries with a transfer function, never wavelengths, and premultiplication is left to
 compositing; every fixture image decodes, converts and encodes back byte for byte
-([visual-color.md](benchmarks/visual-color.md)). Every other name below is still a sketch owned by #146 or one of
+([visual-color.md](benchmarks/visual-color.md)). Every other name below is still a sketch owned by one of
 issues #148 to #151.
 
 ```text

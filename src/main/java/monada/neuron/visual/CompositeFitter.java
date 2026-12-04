@@ -267,7 +267,7 @@ final class CompositeFitter {
         CenterRuleRasterizer.PointTest test = rasterizer.compile(canonicalized.geometry().primitive());
         PoseFitter.PlacementScore iou = poses.iou(stats);
         double unit = 1.0 / n;
-        double minimumScale = ShapeHypothesis.minimumScale(canonicalized.geometry(), n);
+        double minimumScale = InstanceRasterizer.minimumScale(canonicalized.geometry(), n);
         PatternSearch.Directions axes = new PatternSearch.Directions() {
             @Override
             public int count() {
@@ -319,7 +319,7 @@ final class CompositeFitter {
                     when !hasCounts(canonicalized, partShapes.size(), holeShapes.size()) -> null;
             case Result.Ok<Canonicalized>(Canonicalized canonicalized) -> {
                 Transform2D pose = polished(canonicalized, stats);
-                if (!ShapeHypothesis.rendersAtLeastTwoPixels(canonicalized.geometry(), pose, n)) {
+                if (!InstanceRasterizer.rendersAtLeastTwoPixels(canonicalized.geometry(), pose, n)) {
                     yield null;
                 }
                 BinaryMask render = rasterizer.render(canonicalized.geometry().primitive(), pose, n);

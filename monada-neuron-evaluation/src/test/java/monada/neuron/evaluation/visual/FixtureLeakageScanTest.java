@@ -55,6 +55,7 @@ class FixtureLeakageScanTest {
             "monada-neuron-evaluation/src/test/java/monada/neuron/evaluation/visual/CompositeGoldDerivationTest.java",
             "monada-neuron-evaluation/src/test/java/monada/neuron/evaluation/visual/FixtureCataloguePinTest.java",
             "monada-neuron-evaluation/src/test/java/monada/neuron/evaluation/visual/FixtureLeakageScanTest.java",
+            "monada-neuron-evaluation/src/test/java/monada/neuron/evaluation/visual/ShapeInstanceFixtureReplayTest.java",
             "monada-neuron-evaluation/src/test/java/monada/neuron/evaluation/visual/VisualFixtureReplayTest.java");
 
     /**
