@@ -1306,6 +1306,25 @@ ADR or verdict.
   and a pixel with alpha `0` keeps its color, so decoding then encoding is byte exact for transparent pixels too.
   The conversion rows of H-A1 and the layout's footprint are reported in
   [visual-color.md](../benchmarks/visual-color.md).
+- `/1` (issue #148, before V4, 2026-12-04): the DFT2D reference refines the Section 3.4 sketch without changing a
+  fixture, threshold, gold value or decision rule. `Dft2d.forward(ImagePlane)` becomes `forward(ImagePlane,
+  ImageChannel)`, because a plane does not know which channel it is and `Spectrum2D` must record `sourceChannel`;
+  `ImageChannel` (`R`, `G`, `B`, `A`) and `SpatialBasis` (`DFT2D`; #149 adds its own value) are the two new enums, the
+  latter named apart from the 1D `monada.neuron.spectral.SpectralBasis`. `forward(RgbaImage)` returns an
+  `RgbaSpectrum`, one spectrum per named channel, with no cross channel transform. An `A` plane or spectrum whose color
+  space is not `LINEAR` is `COLOR_SPACE_MISMATCH`, as in `RgbaImage`. `Spectrum2D` is a final class with the factory
+  `of(width, height, re, im, sourceColorSpace, sourceChannel)`: a size outside `[1, 64]` is `SIZE_UNSUPPORTED`, and a
+  part that is NaN, infinite or above `2 · W · H` in magnitude throws, because no plane in `[0, 1]` produces more than
+  `W · H` and the bound keeps every inverse sum finite (no overflow, no partial result). It adds `magnitude`, `phase`
+  (Section 6.1's wrap), `horizontalCycles` and `verticalCycles` (signed cycles per image width and height, the even
+  size Nyquist bin reported as `+W / 2`) and `isSelfConjugate`. `inverse` never rejects a valid spectrum: `Inverse`
+  records the largest overshoot outside `[0, 1]` and the largest imaginary residue before the clamp, and the caller
+  judges them; the round trip row is checked through `|clamped - f| + overshoot`, an upper bound of the error before
+  clamping. The reference DFT of Section 9.2 is written twice, in `Dft2dTest` and in the evaluation module's
+  `SpectralEvaluation`, which needs it for the report; both are direct sums sharing no code with `Dft2d`. Section 9.2's
+  lossy rule is read as "skip a bin that would pass `K` and keep scanning", so a later self conjugate bin may still
+  take the last real. H-S1 and the reconstructions are reported in
+  [visual-dft2d.md](../benchmarks/visual-dft2d.md).
 
 ## 16. References
 

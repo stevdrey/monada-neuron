@@ -408,7 +408,11 @@ edge rings with holes, 8 connected foreground) and `SignedDistanceField` views o
 mask exactly ([evidence](docs/benchmarks/visual-contour-sdf.md)). Issue #147 adds color as its own value: bounded
 `ImagePlane` samples in sRGB or linear light, an `RgbaImage` of named `R`, `G`, `B` planes with straight linear alpha,
 and an 8 bit `SrgbCodec`; every fixture image survives decode, linearize and encode byte for byte
-([evidence](docs/benchmarks/visual-color.md)). Spectra are not implemented yet.
+([evidence](docs/benchmarks/visual-color.md)). Issue #148 adds the scalar reference `Dft2d`: a separable 2D
+Fourier transform and its inverse on one named plane, any size up to 64x64 (rectangular and non power of two
+included), returning a `Spectrum2D` that keeps the full complex plane with its basis, source color space and channel;
+bins are cycles per image width and height, never light frequencies, and every fixture plane inverts to its exact
+bytes ([evidence](docs/benchmarks/visual-dft2d.md)). Wavelets are not implemented yet.
 
 Epic #182 researches a separate, bounded language task: selecting an English or Spanish expression for an ambiguous
 word in context, or abstaining. Its [data feasibility report](docs/experiments/bilingual-sense-feasibility.md)

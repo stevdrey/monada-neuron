@@ -659,8 +659,14 @@ Issue #147 adds color, kept apart from geometry and from spectra: `ImagePlane` (
 a typed `COLOR_SPACE_MISMATCH`) and `SrgbCodec` (the IEC 61966-2-1 transfer functions and the 8 bit interleaved codec).
 The channels are display primaries with a transfer function, never wavelengths, and premultiplication is left to
 compositing; every fixture image decodes, converts and encodes back byte for byte
-([visual-color.md](benchmarks/visual-color.md)). Every other name below is still a sketch owned by one of
-issues #148 to #151.
+([visual-color.md](benchmarks/visual-color.md)).
+Issue #148 adds `Dft2d`, the scalar reference DFT2D of one named plane: separable (rows, then columns), unnormalized
+forward with a negative exponent and `1 / (W · H)` on the inverse, no window, any size up to 64x64. A `Spectrum2D`
+keeps the full complex plane (row major in frequency, DC first) with its `SpatialBasis`, source `ColorSpace` and
+`ImageChannel`; the transform never linearizes, `RgbaSpectrum` applies it per named channel, and `Inverse` returns the
+clamped plane with its overshoot and imaginary residue. Every fixture plane meets the exact bin gold and inverts to its
+bytes ([visual-dft2d.md](benchmarks/visual-dft2d.md)). Every other name below is still a sketch owned by one of
+issues #149 to #151.
 
 ```text
 Host or evaluation runner -> BinaryMask | RgbaImage | Annotation   (typed, caller owned; no Signal, no stage)
