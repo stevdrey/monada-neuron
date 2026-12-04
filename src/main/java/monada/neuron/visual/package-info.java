@@ -1,13 +1,14 @@
 /**
  * Experimental, opt in visual geometry contracts of Visual Experiment 1 ({@code visual-geometry/1},
- * {@code docs/specs/visual-geometry-v1.md}, ADR 0053, issues #143, #144, #145 and #146).
+ * {@code docs/specs/visual-geometry-v1.md}, ADR 0053, issues #143, #144, #145, #146 and #147).
  *
  * <p>The package keeps three things apart. <b>Geometry</b> is a {@link monada.neuron.visual.ShapePrimitive}
  * ({@link monada.neuron.visual.Circle}, {@link monada.neuron.visual.Square}, {@link monada.neuron.visual.Triangle},
  * {@link monada.neuron.visual.Composite}) reduced to a canonical {@link monada.neuron.visual.VisualGeometry}.
  * <b>Pose</b> (position, size, rotation) is a {@link monada.neuron.visual.Transform2D}. <b>Pixels</b> are a
- * {@link monada.neuron.visual.BinaryMask}. Appearance and semantics have no type here: no shape carries a color, a
- * texture or a label, and nothing infers a class from coefficients or silhouettes.
+ * {@link monada.neuron.visual.BinaryMask}. <b>Color</b> is an {@link monada.neuron.visual.ImagePlane} or an
+ * {@link monada.neuron.visual.RgbaImage}, a separate value that no geometry holds. Semantics have no type here: no
+ * shape carries a color, a texture or a label, and nothing infers a class from pixels, coefficients or silhouettes.
  *
  * <p><b>Fitting</b> (issue #144). {@link monada.neuron.visual.PrimitiveFitter} explains a square mask as one posed
  * catalogue primitive, or with a host supplied {@link monada.neuron.visual.Annotation} as a composite of exactly the
@@ -28,6 +29,13 @@
  * {@link monada.neuron.visual.InstanceRasterizer} is the one public way to turn a placed shape into pixels; a
  * hypothesis render goes through it. The package keeps no registry of geometries: reuse on exact equality is a caller
  * owned map, and it is in memory only.
+ *
+ * <p><b>Color planes</b> (issue #147). An {@link monada.neuron.visual.ImagePlane} is a row major {@code double}
+ * plane of samples in {@code [0, 1]}, at most 64x64, tagged {@link monada.neuron.visual.ColorSpace#SRGB} or
+ * {@link monada.neuron.visual.ColorSpace#LINEAR}. An {@link monada.neuron.visual.RgbaImage} holds four named planes
+ * of one size: {@code R}, {@code G}, {@code B} in one color space and a straight, linear alpha. The channels are
+ * display primaries with a transfer function, never wavelengths of light. {@link monada.neuron.visual.SrgbCodec} owns
+ * the transfer functions of IEC 61966-2-1 and the 8 bit interleaved codec; decoding then encoding is byte exact.
  *
  * <p><b>Coordinates.</b> Unit square, origin top left, {@code y} down, pixel centers at {@code (x + 0.5) / N},
  * rotation positive clockwise on screen. Shape parameters are multiples of {@code 2^-12}, and geometry equality is

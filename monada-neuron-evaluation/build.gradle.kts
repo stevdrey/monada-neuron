@@ -411,3 +411,11 @@ tasks.register<JavaExec>("runContourEvaluation") {
     mainClass.set("monada.neuron.evaluation.geometry.ContourRunner")
     args("--output-dir", layout.buildDirectory.dir("visual-contour-sdf").get().asFile.absolutePath)
 }
+
+tasks.register<JavaExec>("runColorEvaluation") {
+    group = "benchmark"
+    description = "Checks the conversion rows of H-A1 (sRGB and linear planes, straight alpha, 8 bit codec) on every visual-fixtures/1 RGB image (Issue #147)"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("monada.neuron.evaluation.color.ColorRunner")
+    args("--output-dir", layout.buildDirectory.dir("visual-color").get().asFile.absolutePath)
+}

@@ -162,8 +162,8 @@ the children keep the issue titles and build into the package named here (ADR 00
 | `SignedDistanceField` | #145 | `width`, `height`, `double[] distances` in pixels | negative inside, positive outside, clamped to `[-4, 4]`; band `4.0` is a constant of the contract; outside the raster is background; empty mask gives `+4` everywhere (Section 4.6) |
 | `Transform2D` | #143 | `tx`, `ty`, `scale`, `rotation` | finite; `tx`, `ty` in `[-1, 2]`; `scale > 0`; `rotation` stored in `(-π, π]`, positive clockwise on screen; `applyInverse` defined for every valid value, as a point map rather than a `Transform2D`, because the inverse translation `-R(-rotation) (tx, ty) / scale` can leave `[-1, 2]` (`tx 1`, `scale 0.25` inverts to `tx -4`); the constructor throws for any invalid value and stores `-0.0` as `+0.0`; values are not grid bound |
 | `ShapeInstance` | #146 | `geometry` (shared reference), `transform`, `ordinal` | many instances to one geometry; carries no color; `ordinal` orders draw order, ties keep list order, and accepts every `int`; `translatedBy(dx, dy)`, `scaledBy(factor)` and `rotatedBy(radians)` return a new instance on the same geometry reference with the same `ordinal`: a translation sum outside `[-1, 2]` or a scale product of `0` or infinity is `TRANSFORM_OUT_OF_RANGE`, a rotation sum is wrapped into `(-π, π]` and is never folded to a symmetry period, and a NaN or infinite argument, or a factor that is not above zero, throws |
-| `ImagePlane` | #147 | `width`, `height`, `double[] samples`, `ColorSpace` (`SRGB`, `LINEAR`) | samples in `[0, 1]`, finite; `1 <= width, height <= 64`, rectangular allowed; copied at construction; the factory returns `Result` |
-| `RgbaImage` | #147 | `r`, `g`, `b`, `alpha` planes, `colorSpace` | all planes same size; `colorSpace` applies to `r`, `g`, `b`; `alpha` is straight (unassociated) and linear by definition |
+| `ImagePlane` | #147 | `width`, `height`, `double[] samples`, `ColorSpace` (`SRGB`, `LINEAR`) | samples in `[0, 1]`, finite; `1 <= width, height <= 64`, rectangular allowed; row major, sample `(x, y)` at `y * width + x`, no padding; copied at construction and on read, `-0.0` stored as `+0.0`; the factory returns `Result` |
+| `RgbaImage` | #147 | `r`, `g`, `b`, `alpha` planes, `colorSpace` | all planes same size; `colorSpace` applies to `r`, `g`, `b` and is read from them; `alpha` is straight (unassociated) and linear by definition; the factory returns `Result` (`COLOR_SPACE_MISMATCH`) |
 | `Spectrum2D` | #148 | `width`, `height`, `double[] re`, `double[] im`, `basis = DFT2D`, `sourceColorSpace`, `sourceChannel` | index `v * width + u`; DC at `(0, 0)`; full plane, always invertible; computed on the plane's stored values, never linearized by the transform |
 | `WaveletPyramid2D` | #149 | `width`, `height`, `levels`, `double[] ll`, per level `lh[j]`, `hl[j]`, `hh[j]` | `width`, `height` powers of two; `1 <= levels <= min(6, log2(min(width, height)))`; level `1` is the finest; subband `j` is `(width / 2^j) x (height / 2^j)` row major; pairs are `(2m, 2m + 1)` with `x0` at the even index |
 | `Appearance` | #150 | `Fill` (sealed: `Flat(r, g, b)` in sRGB `[0, 1]` or `Texture(RgbaImage)`), `alpha` in `[0, 1]` | attached at render time; never stored on a geometry |
@@ -210,11 +210,11 @@ public final class SignedDistanceField { static Result<SignedDistanceField> of(C
 public record ShapeInstance(VisualGeometry geometry, Transform2D transform, int ordinal) { Result<ShapeInstance> translatedBy(double dx, double dy); Result<ShapeInstance> scaledBy(double factor); Result<ShapeInstance> rotatedBy(double radians); }
 public final class InstanceRasterizer { Result<BinaryMask> render(ShapeInstance i, int n); }
 
-// #147 (proposed, owned by issue #147)
+// #147 (built; refined in Section 15.1)
 public enum ColorSpace { SRGB, LINEAR }
-public final class ImagePlane { static Result<ImagePlane> of(int w, int h, double[] s, ColorSpace cs); ImagePlane toLinear(); ImagePlane toSrgb(); }
-public record RgbaImage(ImagePlane r, ImagePlane g, ImagePlane b, ImagePlane alpha, ColorSpace colorSpace) {}
-public final class SrgbCodec { static Result<RgbaImage> decode(byte[] rgba8, int w, int h); static byte[] encode(RgbaImage img); }
+public final class ImagePlane { static Result<ImagePlane> of(int w, int h, double[] s, ColorSpace cs); int width(); int height(); ColorSpace colorSpace(); double sample(int x, int y); double[] samples(); /* copy */ ImagePlane toLinear(); ImagePlane toSrgb(); }
+public final class RgbaImage { static Result<RgbaImage> of(ImagePlane r, ImagePlane g, ImagePlane b, ImagePlane alpha); ImagePlane r(); ImagePlane g(); ImagePlane b(); ImagePlane alpha(); ColorSpace colorSpace(); RgbaImage toLinear(); RgbaImage toSrgb(); }
+public final class SrgbCodec { static Result<RgbaImage> decode(byte[] rgba8, int w, int h); static byte[] encode(RgbaImage img); static double toLinear(double c); static double toSrgb(double c); static int toByte(double c); }
 
 // #148 Dft2d (proposed, owned by issue #148); #149 Haar2d (proposed, owned by issue #149)
 public record Inverse(ImagePlane plane, double maxOvershoot, double maxImaginary) {}
@@ -1288,6 +1288,24 @@ ADR or verdict.
   interpolation rule; Sections 4.7 and 4.3 exclude both, so neither exists. Reuse of one geometry by many instances
   is measured in memory only, in
   [visual-shape-instance-reuse.md](../benchmarks/visual-shape-instance-reuse.md).
+- `/1` (issue #147, before V4, 2026-12-02): the color planes refine the Section 3.4 sketch without changing a
+  fixture, threshold, gold value or decision rule. `ImagePlane` stores one contiguous row major `double[]` (stride
+  `width`, no padding), copies its input before checking it and its output on every read, and stores `-0.0` as
+  `+0.0` so equal values are equal planes; a size outside `[1, 64]` is `SIZE_UNSUPPORTED` before any sample is
+  checked, and a sample that is NaN, infinite or outside `[0, 1]` throws. `RgbaImage` is a final class with the
+  factory `of(r, g, b, alpha)` instead of the record sketched, because a record constructor cannot return a
+  rejection: color planes in two color spaces, or an alpha plane that is not `LINEAR`, is `COLOR_SPACE_MISMATCH`,
+  the first use of that reason; planes of different sizes throw `IllegalArgumentException`, because that is an
+  inconsistent value rather than a limit. The image's `colorSpace` is read from its color planes instead of being
+  a separate field that could disagree with them. `RgbaImage` gains `toLinear()` and `toSrgb()`, which convert the
+  three color planes and share the alpha plane by reference. `SrgbCodec` exposes the Section 5 transfer functions and
+  the encode rule as `toLinear`, `toSrgb` and `toByte` (each throws outside `[0, 1]`); their outputs are clamped
+  into `[0, 1]`, which moves only a result one rounding step above `1`, and `-0.0` comes back as `+0.0`. `encode`
+  of a `LINEAR` image converts each color sample to sRGB on the way out, with no intermediate plane. Alpha is
+  straight only: no type holds premultiplied color, premultiplication stays inside compositing (#150, Section 5),
+  and a pixel with alpha `0` keeps its color, so decoding then encoding is byte exact for transparent pixels too.
+  The conversion rows of H-A1 and the layout's footprint are reported in
+  [visual-color.md](../benchmarks/visual-color.md).
 
 ## 16. References
 

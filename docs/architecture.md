@@ -653,8 +653,14 @@ at construction; both views reproduce all 144 fixture masks exactly
 ([visual-contour-sdf.md](benchmarks/visual-contour-sdf.md)). Issue #146 adds `ShapeInstance`, one placement (pose and
 draw order) of a geometry that many instances share by reference, with typed move, scale and turn operations, and
 `InstanceRasterizer`, the one public render path, which the hypothesis render now calls; reuse is measured in memory
-only ([visual-shape-instance-reuse.md](benchmarks/visual-shape-instance-reuse.md)). Every other name below is still a
-sketch owned by one of issues #147 to #151.
+only ([visual-shape-instance-reuse.md](benchmarks/visual-shape-instance-reuse.md)).
+Issue #147 adds color, kept apart from geometry and from spectra: `ImagePlane` (one contiguous row major `double` plane, samples in `[0, 1]`, tagged `SRGB` or `LINEAR`),
+`RgbaImage` (named `R`, `G`, `B` planes in one color space plus a straight, linear alpha plane; mixed color spaces are
+a typed `COLOR_SPACE_MISMATCH`) and `SrgbCodec` (the IEC 61966-2-1 transfer functions and the 8 bit interleaved codec).
+The channels are display primaries with a transfer function, never wavelengths, and premultiplication is left to
+compositing; every fixture image decodes, converts and encodes back byte for byte
+([visual-color.md](benchmarks/visual-color.md)). Every other name below is still a sketch owned by one of
+issues #148 to #151.
 
 ```text
 Host or evaluation runner -> BinaryMask | RgbaImage | Annotation   (typed, caller owned; no Signal, no stage)
