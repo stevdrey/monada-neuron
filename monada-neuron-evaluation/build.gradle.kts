@@ -419,3 +419,11 @@ tasks.register<JavaExec>("runColorEvaluation") {
     mainClass.set("monada.neuron.evaluation.color.ColorRunner")
     args("--output-dir", layout.buildDirectory.dir("visual-color").get().asFile.absolutePath)
 }
+
+tasks.register<JavaExec>("runSpectralEvaluation") {
+    group = "benchmark"
+    description = "Checks H-S1 (DFT2D exact bins, reference, Parseval, round trip) on every visual-fixtures/1 RGB image and reports phase kept and phase destroyed reconstructions on train and validation (Issue #148)"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("monada.neuron.evaluation.spectral.SpectralRunner")
+    args("--output-dir", layout.buildDirectory.dir("visual-spectral").get().asFile.absolutePath)
+}
