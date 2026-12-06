@@ -1325,6 +1325,30 @@ ADR or verdict.
   lossy rule is read as "skip a bin that would pass `K` and keep scanning", so a later self conjugate bin may still
   take the last real. H-S1 and the reconstructions are reported in
   [visual-dft2d.md](../benchmarks/visual-dft2d.md).
+- `/1` (issue #149, before V4, 2026-12-06): the Haar2D reference refines the Section 3.4 sketch without changing a
+  fixture, threshold, gold value or decision rule. `Haar2d.forward(ImagePlane)` becomes `forward(ImagePlane,
+  ImageChannel)`, as for DFT2D, and `forward(RgbaImage)` returns an `RgbaWaveletPyramid`, one pyramid per named channel
+  with no cross channel transform. `SpatialBasis` gains `HAAR2D` and a new `Subband` enum (`LL`, `LH`, `HL`, `HH`)
+  names the orientation. `WaveletPyramid2D` keeps the Section 3.3 semantics but not its field list: instead of one
+  array per subband it stores every coefficient in one `W · H` array with row stride `W`, in the Mallat arrangement of
+  the in place transform (level `j` in the top left `(W / 2^(j-1)) x (H / 2^(j-1))` region, `HL` top right, `LH`
+  bottom left, `HH` bottom right, `LL` of the coarsest level top left), so a pyramid is the size of its plane; the
+  subbands are read through `subband(band, level)`, `coefficient(band, level, m, n)` and `energy(band, level)`, `LL`
+  only at the coarsest level. The factory is `of(width, height, levels, coefficients, sourceColorSpace,
+  sourceChannel)`; its checks run `SIZE_UNSUPPORTED`, `NOT_POWER_OF_TWO`, `LEVELS_UNSUPPORTED`,
+  `COLOR_SPACE_MISMATCH` (an `A` pyramid not `LINEAR`), first match wins, and a coefficient that is NaN, infinite or
+  above `2^(levels + 1)` in magnitude throws (twice the `LL` of a white plane, so no inverse can overflow).
+  `forward` checks `NOT_POWER_OF_TWO`, then `LEVELS_UNSUPPORTED`, then `COLOR_SPACE_MISMATCH`. `new Haar2d(levels)`
+  accepts any `int` and judges it per call, so an unsupported depth is a typed rejection, never an exception.
+  Rectangular planes are allowed when both sides are powers of two, up to the depth of the smaller side. The inverse
+  uses the pyramid's own depth and returns `Inverse` with `maxImaginary` always `0`. A detail is positive when the
+  even (left or top) half of its block is brighter, which fixes the signs Section 8.9 leaves to the pair rule; the
+  impulse gold is checked with those signs, `c-imp-03` as the signed sum. Constant planes (the flat, channel probe and
+  constant degenerate ids, `c-grad-06`'s color, and every alpha plane that is constant by its Section 8.7 formula) are
+  additionally checked against the gold Section 8.9 implies by linearity: zero detail and `LL = v · N`. The lossy rule
+  of Section 9.2 keeps the `K` largest magnitudes with ties by layout index. The package is `monada.neuron.visual`,
+  not the `monada.neuron.visual.spectral` the issue names (Section 3.2, ADR 0053 decision 4). H-S2 and the comparison
+  with DFT2D are reported in [visual-haar2d.md](../benchmarks/visual-haar2d.md).
 
 ## 16. References
 

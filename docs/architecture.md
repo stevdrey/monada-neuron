@@ -665,8 +665,16 @@ forward with a negative exponent and `1 / (W · H)` on the inverse, no window, a
 keeps the full complex plane (row major in frequency, DC first) with its `SpatialBasis`, source `ColorSpace` and
 `ImageChannel`; the transform never linearizes, `RgbaSpectrum` applies it per named channel, and `Inverse` returns the
 clamped plane with its overshoot and imaginary residue. Every fixture plane meets the exact bin gold and inverts to its
-bytes ([visual-dft2d.md](benchmarks/visual-dft2d.md)). Every other name below is still a sketch owned by one of
-issues #149 to #151.
+bytes ([visual-dft2d.md](benchmarks/visual-dft2d.md)).
+Issue #149 adds `Haar2d`, the scalar reference multiscale 2D Haar transform of one named plane: orthonormal pairs
+`(x0 ± x1) / √2`, rows then columns, recursing on `LL`, power of two sides only (no padding or boundary extension) and
+at most six levels. A `WaveletPyramid2D` keeps every coefficient in one `W · H` array in the Mallat arrangement, with
+its `SpatialBasis` (`HAAR2D`), source `ColorSpace` and `ImageChannel`; a coefficient is addressed by level, `Subband`
+orientation and position, and `RgbaWaveletPyramid` applies the transform per named channel. Work is `O(W · H)` and the
+pyramid is the size of its plane. Every fixture plane inverts to its bytes and keeps its energy, and every plane with
+subband gold meets it
+([visual-haar2d.md](benchmarks/visual-haar2d.md)). Every other name below is still a sketch owned by one of issues
+#150 and #151.
 
 ```text
 Host or evaluation runner -> BinaryMask | RgbaImage | Annotation   (typed, caller owned; no Signal, no stage)

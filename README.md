@@ -412,7 +412,12 @@ and an 8 bit `SrgbCodec`; every fixture image survives decode, linearize and enc
 Fourier transform and its inverse on one named plane, any size up to 64x64 (rectangular and non power of two
 included), returning a `Spectrum2D` that keeps the full complex plane with its basis, source color space and channel;
 bins are cycles per image width and height, never light frequencies, and every fixture plane inverts to its exact
-bytes ([evidence](docs/benchmarks/visual-dft2d.md)). Wavelets are not implemented yet.
+bytes ([evidence](docs/benchmarks/visual-dft2d.md)). Issue #149 adds the scalar reference `Haar2d`: an orthonormal
+multiscale 2D Haar decomposition and its inverse on one named plane with power of two sides (any other size is a typed
+`NOT_POWER_OF_TWO`, never padded) and at most six levels, returning a `WaveletPyramid2D` whose subbands are addressed by
+level (a dyadic scale in pixels, never a frequency in Hz) and orientation (`LL`, `LH`, `HL`, `HH`); every fixture plane
+keeps its energy and inverts to its exact bytes, and every plane with Section 8.9 subband gold meets it
+([evidence](docs/benchmarks/visual-haar2d.md)).
 
 Epic #182 researches a separate, bounded language task: selecting an English or Spanish expression for an ambiguous
 word in context, or abstaining. Its [data feasibility report](docs/experiments/bilingual-sense-feasibility.md)

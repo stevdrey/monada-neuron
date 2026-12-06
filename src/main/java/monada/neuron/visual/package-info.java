@@ -1,6 +1,6 @@
 /**
  * Experimental, opt in visual geometry contracts of Visual Experiment 1 ({@code visual-geometry/1},
- * {@code docs/specs/visual-geometry-v1.md}, ADR 0053, issues #143 to #148).
+ * {@code docs/specs/visual-geometry-v1.md}, ADR 0053, issues #143 to #149).
  *
  * <p>The package keeps three things apart. <b>Geometry</b> is a {@link monada.neuron.visual.ShapePrimitive}
  * ({@link monada.neuron.visual.Circle}, {@link monada.neuron.visual.Square}, {@link monada.neuron.visual.Triangle},
@@ -46,6 +46,16 @@
  * width and height, never a frequency of light. {@link monada.neuron.visual.RgbaSpectrum} applies the transform per
  * named channel, and {@link monada.neuron.visual.Inverse} returns the clamped plane with its overshoot and imaginary
  * residue.
+ *
+ * <p><b>Wavelet pyramids</b> (issue #149). {@link monada.neuron.visual.Haar2d} is the scalar reference multiscale 2D
+ * Haar transform of one plane: orthonormal pairs {@code (x0 ± x1) / √2}, rows then columns, recursing on the
+ * approximation, at most six levels, power of two sides only (any other size is
+ * {@link monada.neuron.visual.VisualRejectionReason#NOT_POWER_OF_TWO}, never padded). A
+ * {@link monada.neuron.visual.WaveletPyramid2D} keeps every coefficient in one {@code W · H} array with its basis,
+ * source color space and channel; a coefficient is addressed by level (a dyadic scale of {@code 2^j} pixels, never a
+ * frequency in Hz), {@link monada.neuron.visual.Subband} orientation and position. Its inverse is exact up to rounding
+ * and returns the same {@link monada.neuron.visual.Inverse} diagnostics; {@link monada.neuron.visual.RgbaWaveletPyramid}
+ * applies it per named channel.
  *
  * <p><b>Coordinates.</b> Unit square, origin top left, {@code y} down, pixel centers at {@code (x + 0.5) / N},
  * rotation positive clockwise on screen. Shape parameters are multiples of {@code 2^-12}, and geometry equality is
