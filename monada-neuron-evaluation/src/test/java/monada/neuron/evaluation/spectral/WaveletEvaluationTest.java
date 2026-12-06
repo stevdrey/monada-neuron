@@ -107,6 +107,14 @@ class WaveletEvaluationTest {
         assertArrayEquals(new double[] {0, 2, -2, 0}, evaluation.truncation(new double[] {1, 2, -2, 2}, 2));
         assertEquals(2, evaluation.realsForShare(new double[] {0.01, 3, 0, 4}), "9 + 16 of 25.0001");
         assertEquals(0, evaluation.realsForShare(new double[4]), "silence needs no coefficient");
+        // Mixed costs: one self conjugate bin of energy 5 (1 real), pairs of energy 6 and 4 (2 reals each).
+        // Target 5: the bin alone (1 real); ranking by energy would take the larger pair first (2 reals).
+        assertEquals(1, evaluation.fewestReals(List.of(5.0), List.of(6.0, 4.0), 5));
+        // Target 9: the bin and the larger pair (3 reals) beat both pairs (4 reals).
+        assertEquals(3, evaluation.fewestReals(List.of(5.0), List.of(6.0, 4.0), 9));
+        // Target 14.985 (99.9 % of 15): everything is needed, 5 reals.
+        assertEquals(5, evaluation.fewestReals(List.of(5.0), List.of(6.0, 4.0), 0.999 * 15));
+        assertEquals(0, evaluation.fewestReals(List.of(), List.of(), 0));
     }
 
     @Test

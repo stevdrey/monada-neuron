@@ -90,7 +90,7 @@ Arrays are copied in before they are checked and copied out on every read. Inval
 ## Results (H-S2 on every split, lossless)
 
 `./gradlew :monada-neuron-evaluation:runWaveletEvaluation`, digest
-`86d49c720158ce0da06d5a7097664b3f29c9403aa8421ae246c2133fb0943d32`, identical across the cold and the warm run and
+`31d39aceac18b42afd3afad38f919e70a534efe6f256175b2fe66bb930ca6b04`, identical across the cold and the warm run and
 across fresh JVM runs. Ratios are the worst error over its Section 9.2 tolerance; at most `1` holds.
 
 | Split | Images | Holding | Bytes identical | Round trip ratio | Energy (relative) | Gold planes, ratio | First detail clauses | Channels independent |
@@ -124,16 +124,18 @@ coefficients (ties by layout index); DFT keeps bins by magnitude until `K` reals
 was established above before any truncation. PSNR over `R`, `G`, `B` re encoded to 8 bit sRGB against the fixture
 bytes, peak `255`, `100 dB` for a zero MSE (Section 9.1); alpha kept by identity. **Changed pixels** is the share of
 pixels whose `R`, `G` or `B` byte differs after truncation: how far the error spreads. **Reals for 99.9 %** is the
-fewest kept reals that hold 99.9 % of each plane's energy, summed over the three planes: a sparsity measure. The raw
+fewest kept reals that hold 99.9 % of each plane's energy, summed over the three planes: a sparsity measure. For
+DFT2D the selection stays conjugate symmetric and is minimized exactly over the mixed costs (a pair `2` reals, a self
+conjugate bin `1`), not by ranking bins by energy, which can overcount. The raw
 plane is the lossless control.
 
 | Split | Transform | Images | Mean PSNR dB | Median PSNR dB | Below 40 dB | Mean RMSE (bytes) | Mean changed pixels | Mean reals for 99.9 % (of 7 680) |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | train | Haar2D | 44 | 66.98 | 100.00 | 17 | 13.232 | 30.4 % | 676.1 |
-| train | DFT2D | 44 | 79.33 | 100.00 | 12 | 5.693 | 16.5 % | 1 180.3 |
+| train | DFT2D | 44 | 79.33 | 100.00 | 12 | 5.693 | 16.5 % | 1 180.2 |
 | train | raw plane (control) | 44 | 100.00 | 100.00 | 0 | 0.000 | 0.0 % | 7 680 |
 | validation | Haar2D | 26 | 74.64 | 100.00 | 8 | 6.594 | 29.9 % | 977.9 |
-| validation | DFT2D | 26 | 73.37 | 100.00 | 8 | 6.520 | 20.8 % | 1 613.4 |
+| validation | DFT2D | 26 | 73.37 | 100.00 | 8 | 6.520 | 20.8 % | 1 613.3 |
 | validation | raw plane (control) | 26 | 100.00 | 100.00 | 0 | 0.000 | 0.0 % | 7 680 |
 
 Haar2D PSNR is higher on 10 train and 8 validation images, equal on 18 and 12 (both exact, mostly), and lower on 16

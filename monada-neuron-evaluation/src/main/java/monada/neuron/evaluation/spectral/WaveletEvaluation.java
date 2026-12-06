@@ -101,8 +101,8 @@ public final class WaveletEvaluation {
      * @param haarKept coefficients kept by the Haar truncation over the three planes, at most {@code 3 · K}
      * @param dftKeptReals reals kept by the DFT truncation over the three planes, at most {@code 3 · K}
      * @param haarRealsForShare Haar coefficients needed for {@link #ENERGY_SHARE} of each plane's energy, summed
-     * @param dftRealsForShare DFT reals needed for the same share (a conjugate pair costs {@code 2}, a self conjugate
-     *                         bin {@code 1}), summed
+     * @param dftRealsForShare the fewest DFT reals needed for the same share, kept conjugate symmetric (a conjugate
+     *                         pair costs {@code 2}, a self conjugate bin {@code 1}), summed
      */
     public record Lossy(double haarPsnr, double haarRmse, double haarChangedPixels, double dftPsnr, double dftRmse,
                         double dftChangedPixels, int haarKept, int dftKeptReals, int haarRealsForShare,
@@ -535,31 +535,61 @@ public final class WaveletEvaluation {
     }
 
     /**
-     * DFT reals, largest stored bin first, needed to reach {@link #ENERGY_SHARE} of the energy: a conjugate pair
-     * counts {@code 2} reals and {@code 2 |F|²}, a self conjugate bin {@code 1} real and {@code |F|²}.
+     * The fewest DFT reals whose bins hold {@link #ENERGY_SHARE} of the energy, kept conjugate symmetric: a conjugate
+     * pair costs {@code 2} reals and holds {@code 2 |F|²}, a self conjugate bin costs {@code 1} and holds {@code |F|²}.
+     *
+     * <p>The two costs differ, so ranking every bin by energy is not minimal. For a fixed number {@code s} of self
+     * conjugate bins (at most four), the most energy comes from the {@code s} largest of them, and the fewest pairs
+     * that reach the target are the largest pairs taken in order; the result is the smallest {@code s + 2 · pairs}
+     * over every {@code s}. Exact, not greedy.
      */
     int realsForShare(Spectrum2D spectrum) {
         int w = spectrum.width();
         int h = spectrum.height();
-        List<double[]> stored = new ArrayList<>();
+        List<Double> selfPowers = new ArrayList<>();
+        List<Double> pairPowers = new ArrayList<>();
         double total = 0;
         for (int i = 0; i < w * h; i++) {
             double magnitude = spectrum.magnitude(i % w, i / w);
             double power = magnitude * magnitude;
             total += power;
             if (i <= mirror(i, w, h)) {
-                boolean self = spectrum.isSelfConjugate(i % w, i / w);
-                stored.add(new double[] {self ? power : 2 * power, self ? 1 : 2});
+                if (spectrum.isSelfConjugate(i % w, i / w)) {
+                    selfPowers.add(power);
+                } else {
+                    pairPowers.add(2 * power);
+                }
             }
         }
-        stored.sort((a, b) -> Double.compare(b[0], a[0]));
-        double sum = 0;
-        int reals = 0;
-        for (int i = 0; i < stored.size() && sum < ENERGY_SHARE * total; i++) {
-            sum += stored.get(i)[0];
-            reals += (int) stored.get(i)[1];
+        selfPowers.sort((a, b) -> Double.compare(b, a));
+        pairPowers.sort((a, b) -> Double.compare(b, a));
+        return fewestReals(selfPowers, pairPowers, ENERGY_SHARE * total);
+    }
+
+    /**
+     * The smallest {@code s + 2 · p} such that the {@code s} first {@code selfPowers} and the {@code p} first
+     * {@code pairPowers}, both sorted descending, sum to at least {@code target}; {@code 0} when the target is
+     * {@code 0} or below.
+     */
+    int fewestReals(List<Double> selfPowers, List<Double> pairPowers, double target) {
+        int best = Integer.MAX_VALUE;
+        double selfSum = 0;
+        for (int s = 0; s <= selfPowers.size(); s++) {
+            if (s > 0) {
+                selfSum += selfPowers.get(s - 1);
+            }
+            double sum = selfSum;
+            int pairs = 0;
+            while (sum < target && pairs < pairPowers.size()) {
+                sum += pairPowers.get(pairs);
+                pairs++;
+            }
+            if (sum >= target) {
+                best = Math.min(best, s + 2 * pairs);
+            }
         }
-        return reals;
+        // Rounding can leave the full sum a hair under the target; every real is then needed.
+        return best == Integer.MAX_VALUE ? selfPowers.size() + 2 * pairPowers.size() : best;
     }
 
     private int mirror(int index, int w, int h) {
