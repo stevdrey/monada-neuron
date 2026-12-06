@@ -416,7 +416,7 @@ bytes ([evidence](docs/benchmarks/visual-dft2d.md)). Issue #149 adds the scalar 
 multiscale 2D Haar decomposition and its inverse on one named plane with power of two sides (any other size is a typed
 `NOT_POWER_OF_TWO`, never padded) and at most six levels, returning a `WaveletPyramid2D` whose subbands are addressed by
 level (a dyadic scale in pixels, never a frequency in Hz) and orientation (`LL`, `LH`, `HL`, `HH`); every fixture plane
-meets the subband gold, keeps its energy and inverts to its exact bytes
+keeps its energy and inverts to its exact bytes, and every plane with Section 8.9 subband gold meets it
 ([evidence](docs/benchmarks/visual-haar2d.md)).
 
 Epic #182 researches a separate, bounded language task: selecting an English or Spanish expression for an ambiguous

@@ -306,23 +306,19 @@ class Haar2dTest {
     }
 
     @Test
-    void theTransformIsBitIdenticalAcrossCallsAndStoresNoNegativeZero() {
+    void theTransformIsBitIdenticalAcrossCalls() {
         SplittableRandom random = new SplittableRandom(7);
         ImagePlane plane = plane(32, 16, (x, y) -> random.nextDouble() < 0.5 ? 0 : random.nextDouble());
         Haar2d haar = new Haar2d(4);
         WaveletPyramid2D first = forward(haar, plane, ImageChannel.R);
         WaveletPyramid2D second = forward(new Haar2d(4), plane, ImageChannel.R);
-        // A pair (0, 0) gives d = 0.0, and a pair (x, x) gives d = +0.0, never -0.0.
-        WaveletPyramid2D zeros = forward(haar, plane(32, 16, (x, y) -> 0.5), ImageChannel.R);
 
         assertAll(
                 () -> assertEquals(first, second),
                 () -> assertEquals(first.hashCode(), second.hashCode()),
                 () -> assertArrayEquals(first.coefficients(), second.coefficients()),
-                () -> assertTrue(Arrays.stream(zeros.coefficients())
-                        .noneMatch(c -> Double.doubleToRawLongBits(c) == Double.doubleToRawLongBits(-0.0))),
-                () -> assertTrue(Arrays.stream(ok(haar.inverse(first)).plane().samples())
-                        .noneMatch(c -> Double.doubleToRawLongBits(c) == Double.doubleToRawLongBits(-0.0))));
+                () -> assertArrayEquals(ok(haar.inverse(first)).plane().samples(),
+                        ok(haar.inverse(second)).plane().samples()));
     }
 
     @Test

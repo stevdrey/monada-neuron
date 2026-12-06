@@ -90,7 +90,7 @@ Arrays are copied in before they are checked and copied out on every read. Inval
 ## Results (H-S2 on every split, lossless)
 
 `./gradlew :monada-neuron-evaluation:runWaveletEvaluation`, digest
-`31d39aceac18b42afd3afad38f919e70a534efe6f256175b2fe66bb930ca6b04`, identical across the cold and the warm run and
+`512d397143f70d97ee68f4dbee5d68009bf7dab71c1ef2f038d1dd81d6c709dc`, identical across the cold and the warm run and
 across fresh JVM runs. Ratios are the worst error over its Section 9.2 tolerance; at most `1` holds.
 
 | Split | Images | Holding | Bytes identical | Round trip ratio | Energy (relative) | Gold planes, ratio | First detail clauses | Channels independent |

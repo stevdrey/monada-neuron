@@ -162,9 +162,7 @@ public final class WaveletEvaluation {
         int dftShare = 0;
         for (int c = 0; c < 3; c++) {
             double[] kept = truncation(pyramid[c].coefficients(), k);
-            for (double value : kept) {
-                haarKept += value != 0 ? 1 : 0;
-            }
+            haarKept += Math.min(k, kept.length);
             haarPlanes[c] = ok(haar.inverse(ok(WaveletPyramid2D.of(n, n, pyramid[c].levels(), kept,
                     pyramid[c].sourceColorSpace(), pyramid[c].sourceChannel())))).plane();
             boolean[] keep = spectral.truncation(spectrum[c], k);
@@ -305,10 +303,13 @@ public final class WaveletEvaluation {
             case "c-chan-04", "c-deg-01", "c-deg-02" -> 0.0;
             case "c-chan-05", "c-chan-06" -> 128 / 255.0;
             case "c-deg-03" -> 1 / 255.0;
-            // Ramp, noise and composited alpha are not constant by formula.
-            case "c-grad-06", "c-deg-05", "c-shp-01", "c-shp-02", "c-shp-03", "c-shp-04", "c-shp-05", "c-shp-06",
-                 "c-shp-07", "c-shp-08" -> null;
-            default -> 1.0;
+            case "c-flat-01", "c-flat-02", "c-flat-03", "c-flat-04", "c-grad-01", "c-grad-02", "c-grad-03",
+                 "c-grad-04", "c-grad-05", "c-tone-01", "c-tone-02", "c-tone-03", "c-tone-04", "c-tone-05", "c-tone-06",
+                 "c-tone-07", "c-tone-08", "c-imp-01", "c-imp-02", "c-imp-03", "c-chk-01", "c-chk-02", "c-chk-03",
+                 "c-chk-04", "c-step-01", "c-step-02", "c-step-03", "c-step-04", "c-chan-01", "c-chan-02", "c-chan-03",
+                 "c-deg-04" -> 1.0;
+            // Ramp, noise, composited alpha and any id not listed: no gold, never a guessed constant.
+            default -> null;
         };
     }
 

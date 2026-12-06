@@ -671,7 +671,8 @@ Issue #149 adds `Haar2d`, the scalar reference multiscale 2D Haar transform of o
 at most six levels. A `WaveletPyramid2D` keeps every coefficient in one `W · H` array in the Mallat arrangement, with
 its `SpatialBasis` (`HAAR2D`), source `ColorSpace` and `ImageChannel`; a coefficient is addressed by level, `Subband`
 orientation and position, and `RgbaWaveletPyramid` applies the transform per named channel. Work is `O(W · H)` and the
-pyramid is the size of its plane. Every fixture plane meets the subband gold and inverts to its bytes
+pyramid is the size of its plane. Every fixture plane inverts to its bytes and keeps its energy, and every plane with
+subband gold meets it
 ([visual-haar2d.md](benchmarks/visual-haar2d.md)). Every other name below is still a sketch owned by one of issues
 #150 and #151.
 
