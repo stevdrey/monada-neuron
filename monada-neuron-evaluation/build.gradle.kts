@@ -427,3 +427,11 @@ tasks.register<JavaExec>("runSpectralEvaluation") {
     mainClass.set("monada.neuron.evaluation.spectral.SpectralRunner")
     args("--output-dir", layout.buildDirectory.dir("visual-spectral").get().asFile.absolutePath)
 }
+
+tasks.register<JavaExec>("runWaveletEvaluation") {
+    group = "benchmark"
+    description = "Checks H-S2 (Haar2D subband gold, energy, round trip) on every visual-fixtures/1 RGB image and compares the K real truncation with DFT2D and the raw plane on train and validation (Issue #149)"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("monada.neuron.evaluation.spectral.WaveletRunner")
+    args("--output-dir", layout.buildDirectory.dir("visual-haar2d").get().asFile.absolutePath)
+}

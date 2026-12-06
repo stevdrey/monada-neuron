@@ -55,6 +55,9 @@ class FixtureLeakageScanTest {
             // Issue #148: H-S1 (DFT2D round trip, Parseval, exact bins, reference) is a lossless check of Section 8.10
             // and runs on every split; the reconstructions it also reports read train and validation only.
             "monada-neuron-evaluation/src/test/java/monada/neuron/evaluation/spectral/SpectralEvaluationTest.java",
+            // Issue #149: H-S2 (Haar2D round trip, energy, subband gold) is a lossless check of Section 8.10 and runs on
+            // every split; the comparison with DFT2D it also reports reads train and validation only.
+            "monada-neuron-evaluation/src/test/java/monada/neuron/evaluation/spectral/WaveletEvaluationTest.java",
             "monada-neuron-evaluation/src/test/java/monada/neuron/evaluation/visual/CompositeGoldDerivationTest.java",
             "monada-neuron-evaluation/src/test/java/monada/neuron/evaluation/visual/FixtureCataloguePinTest.java",
             "monada-neuron-evaluation/src/test/java/monada/neuron/evaluation/visual/FixtureLeakageScanTest.java",
