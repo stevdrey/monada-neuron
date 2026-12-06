@@ -16,7 +16,8 @@ decomposition equals the four per plane decompositions bit for bit, and two runs
 at the same `K = W · H / 8` real budget, neither transform dominates: Haar2D reconstructs the impulses, steps and five
 of the six shape renders at 64 exactly where DFT2D falls to 25 to 37 dB, and DFT2D reconstructs every tone, the linear
 gradients and the one pixel checkerboard exactly where Haar2D falls to 9 to 43 dB. A pyramid is half the bytes of a spectrum,
-and a round trip is about 27 times faster than DFT2D's at 64x64 (45 µs against 1.2 ms per plane, JMH).
+and in a JMH microbenchmark a round trip is about 27 times faster than DFT2D's at 64x64 (45 µs against 1.2 ms per
+plane; 22 to 33 times across the 99.9 % intervals; see [claim evidence](#claim-evidence-haar2d-round-trip-against-dft2d)).
 
 ## What was built
 
@@ -107,9 +108,11 @@ across fresh JVM runs. Ratios are the worst error over its Section 9.2 tolerance
   checks only. Checkerboards of cell `c`: detail only at level `log2 c + 1`, non zero `HH` there, final `LL = N / 2`.
 - **Gold by linearity** (beyond the Section 8.9 table, from the same rule): every plane that is constant by its
   Section 8.7 formula has zero detail and `LL = v · N`: the flat, channel probe and constant degenerate ids, the flat
-  red color of `c-grad-06`, and every alpha plane that is constant (`A = 1` on 38 ids, `0`, `1 / 255` and `128 / 255`
-  on the probes). That covers the mixed color ids (`c-flat-04`, `c-chan-01` to `06`): one plane carries `LL`, the
-  others are zero. 220 planes carry gold in all.
+  red color of `c-grad-06`, and every alpha plane that is constant by formula: 38 ids, of which 32 are opaque
+  (`A = 1`) and 6 are not (`0` on `c-chan-04`, `c-deg-01` and `c-deg-02`, `128 / 255` on `c-chan-05` and `c-chan-06`,
+  `1 / 255` on `c-deg-03`). That covers the mixed color ids. On `c-flat-04` and `c-chan-01` to `05` only the lit
+  color plane has a non zero `LL` and the other color planes are all zero. `c-chan-06` is `128 / 255` on all four
+  channels, so each of its planes has the same non zero `LL = N · 128 / 255`. 220 planes carry gold in all.
 - **Round trip.** The ratio is computed from `max |clamped - f| + maxOvershoot`, an upper bound of the error before the
   clamp; the Haar basis is real, so there is no imaginary residue. Every re encoded image equals the fixture bytes.
 - **Determinism.** The digest covers every coefficient bit, every measurement and every reconstruction.
@@ -223,11 +226,57 @@ The run shared a laptop CPU with no frequency pinning, so read the times as orde
   32 KiB pyramid); `inverse` works in the array that becomes the output plane, plus one buffer (32.6 KiB). No per coefficient object
   exists on any path.
 - **Against DFT2D under identical dimensions.** A Haar round trip costs 44.7 µs and 65 KiB at 64x64; a DFT2D round
-  trip 1 192 µs and 172 KiB: about 27 times the time and 2.6 times the allocation. At 64x16 the gap is about 18
-  times. Against the raw plane (3.8 µs, 32 KiB), a Haar round trip is about 12 times the time and twice the
+  trip 1 192 µs and 172 KiB: about 27 times the time (22 to 33 across the 99.9 % intervals) and 2.6 times the
+  allocation. At 64x16 the gap is about 18 times (15 to 20). The [claim evidence](#claim-evidence-haar2d-round-trip-against-dft2d)
+  below states what this comparison does and does not show. Against the raw plane (3.8 µs, 32 KiB), a Haar round trip is about 12 times the time and twice the
   allocation.
 
 Raw JSON: `monada-neuron-evaluation/build/reports/jmh/haar2d.json` (build output, not committed).
+
+## Claim evidence: Haar2D round trip against DFT2D
+
+Standard: `.agents/skills/monada-neuron-evaluation-benchmarking/SKILL.md`, "Claim Evidence Report".
+
+| Field | Value |
+| :--- | :--- |
+| Claim | "At 64x64 one plane, a Haar2D round trip at full depth takes about 27 times less time than a DFT2D round trip." Written after the run, from the JMH table above; the run was designed to report both transforms under identical dimensions (issue #149 asks for the comparison), not to test a stated threshold |
+| Source | This document, section "Footprint and allocation"; issue #149 "Performance and Resource Expectations" |
+| Target metric and decision | JMH average time, µs per operation, lower is better. Decision: none in the cognitive core. The figure is reported for #151, which weighs the two spectral arms; neither transform replaces the other, since they compute different representations |
+| Baseline | `Haar2dBenchmark.dftRoundTrip`: `Dft2d.inverse(Dft2d.forward(plane, R))`, the #148 reference as it ships (direct separable sum, `StrictMath` tables) |
+| Variant | `Haar2dBenchmark.roundTrip`: `Haar2d.inverse(Haar2d.forward(plane, R))` with `new Haar2d(log2 min(W, H))`, as it ships |
+| Tuning of each side | Same benchmark class, same `@State` plane, same fork, same JVM flags, same thread. Neither side has a flag the other lacks |
+| Workload | One `ImagePlane` of `SplittableRandom(149)` uniform noise in `[0, 1]`, `SRGB`, sizes 8x8, 16x16, 32x32, 64x64 and 64x16 (the claim uses 64x64; 64x16 is reported beside it). Neither transform has a data dependent branch. Not reached: non power of two sizes (Haar rejects them), depths below full, RGBA images (four planes), the evaluation runner |
+| Neuron revision | `d13162d5c4df02d0378299047232e362e6247d53` plus the uncommitted #149 change (`+dirty`; the run finished at 2026-12-06 07:01 UTC, before the first commit). The measured files are byte identical at `39e5262` and at this PR's head: SHA-256 prefixes `Haar2d.java` `f649d67d06d72ba2`, `WaveletPyramid2D.java` `3dcf8aa63c4f5bdc`, `Dft2d.java` `08aaef253e4ec92b`, `Spectrum2D.java` `2fe5f011ae3a2049`, `ImagePlane.java` `38999b3d5d131df5`, `Haar2dBenchmark.java` `590f85ff5512b513` |
+| Commands | See [Reproduction](#reproduction), JMH line; JSON at `monada-neuron-evaluation/build/reports/jmh/haar2d.json` |
+| Environment | Eclipse Adoptium OpenJDK 64-Bit Server VM 27.0.1.1+4 (`/home/…/27.0.1.1+4-tem/bin/java`), JVM flags `--add-modules=jdk.incubator.vector -Dfile.encoding=UTF-8 -Duser.country=US -Duser.language=en`; Linux 7.3.6-300.fc45.x86_64 x86_64; AMD Ryzen 7 7730U, 16 logical CPUs, AVX2 and FMA (Vector API species 4 double lanes, unused by both sides); 30.7 GiB memory; default G1. Captured by `claim-environment.sh` after the run, not before it. Machine load during the run: no other build or benchmark ran, but the laptop was not idle and was not frequency pinned; the load average was not recorded during the run |
+| Method | JMH 1.37, `avgt`, 2 forks, 5 warm up and 5 measurement iterations of 1 s, 1 thread, `-prof gc`; every benchmark method returns its `Result` to JMH |
+| Semantic check | The two sides compute different transforms, so there is no shared output to compare. Each is checked against its own independent reference: `Haar2dTest` checks every coefficient against a non recursive block sum within `1e-12` at sizes up to 64x64 (noise included), and the round trip within `1e-9`; `Dft2dTest` checks the DFT against a direct double sum. On the fixtures both invert every plane to its exact bytes (H-S1, H-S2) |
+| Work performed | The allocation per operation equals the layout: the Haar round trip allocates 65.2 KiB at 64x64, two `W · H` double arrays (the pyramid and the output plane, 64 KiB) plus two `max(W, H)` buffers and the small result objects; the DFT round trip allocates 172.3 KiB, as #148 accounted. Time grows about 4 times per side doubling for Haar (`O(W · H)`) and about 7 times for DFT (`W · H · (W + H)`), as the work predicts, so neither timed region was elided |
+| Bound check | Arithmetic count at 64x64: a Haar round trip is 2 · 5 460 pairs of 2 additions and 2 divisions, about 44 K floating point operations; a DFT round trip is 2 · 524 288 complex multiply adds of at least 4 operations, about 4.2 M. The operation ratio is about 96; the measured 22 to 33 is within it |
+| Limiter | `not required`: the statement reports a measured ratio and attributes it to no cause |
+| Share of end to end | `pending`, and excluded by the narrowed statement: this is a one plane microbenchmark; the paths that would run either transform end to end (#150, #151) do not exist yet |
+| Limits | One machine, one JDK, one run of two forks, an unpinned laptop CPU. Full depth only; one input distribution (noise, which does not change either path's timing). Power of two sizes only, because Haar rejects the others |
+
+### Results
+
+| Metric | Size | Baseline (DFT2D round trip) | Variant (Haar2D round trip) | Speedup DFT2D/Haar2D (lower time is better) | Result |
+| :--- | ---: | ---: | ---: | ---: | :--- |
+| µs per operation | 64x64 | 1 191.93 ± 140.98 (1 050.9 to 1 332.9) | 44.65 ± 3.91 (40.7 to 48.6) | 26.7 (21.6 to 32.7) | better |
+| µs per operation | 64x16 | 189.94 ± 22.98 (167.0 to 212.9) | 10.80 ± 0.19 (10.6 to 11.0) | 17.6 (15.2 to 20.1) | better |
+| KiB allocated per operation | 64x64 | 172.32 | 65.16 | 2.6 | better |
+
+The speedup range divides the ends of the two 99.9 % confidence intervals.
+
+### Verdict
+
+- Status: `NARROWED`
+- Invalid-claim rules that fired: none. `IC7` does not fire because the statement says microbenchmark; `IC5` does not
+  fire because JMH reports two forks with their error.
+- Statement to ship: "In a JMH microbenchmark of one 64x64 plane of noise on one AMD Ryzen 7 7730U with Temurin
+  27.0.1.1+4, a full depth Haar2D round trip took 44.7 µs (40.7 to 48.6) and a DFT2D round trip 1 192 µs (1 051 to
+  1 333), about 27 times longer (22 to 33). The two compute different representations, and the share of any end to
+  end path is not measured."
+- Pending fields and what would resolve them: Share of end to end (a run through #151's runner once it exists).
 
 ## Negative results and limits
 
@@ -283,6 +332,7 @@ mkdir -p monada-neuron-evaluation/build/reports/jmh
 | Available processors | 16 (every path single threaded) |
 | Heap and GC | default G1, max heap 8 241 807 360 bytes |
 | JMH settings | 2 forks, 5 warm up and 5 measurement iterations of 1 s, average time, 1 thread, `-prof gc` |
+| Neuron commit | evaluation runner and digest: `4be48b7` (runner, transform and fixtures unchanged since); JMH: `d13162d+dirty`, the measured files byte identical at `39e5262` and this PR's head (see the claim evidence) |
 | `cwebp` version | not used by this issue |
 | Determinism | exact: same digest across the cold and warm run and across fresh JVM runs |
 | Per fixture table | `monada-neuron-evaluation/build/visual-haar2d/report.md` (build output, not committed) |
