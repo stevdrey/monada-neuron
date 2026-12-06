@@ -64,8 +64,23 @@ public final class SpectralEvaluation {
     /** The reference DFT of each distinct plane, computed once: tones and steps fill R, G and B alike. */
     private final Map<ImagePlane, double[][]> references = new HashMap<>();
 
-    /** An RGB fixture and the split it came from. */
+    /**
+     * An RGB fixture and the split it came from.
+     *
+     * @param split must equal the fixture's manifest split, so no relabelled case can reach the single use test split
+     * @throws IllegalArgumentException for a null argument or a split other than {@code fixture.row().split()}
+     */
     public record ImageCase(LoadedFixture fixture, FixtureSplit split) {
+
+        public ImageCase {
+            if (fixture == null || split == null) {
+                throw new IllegalArgumentException("fixture and split must not be null");
+            }
+            if (split != fixture.row().split()) {
+                throw new IllegalArgumentException("the split " + split + " is not the manifest split "
+                        + fixture.row().split() + " of " + fixture.row().id());
+            }
+        }
 
         public String label() {
             return fixture.row().id() + "@" + fixture.row().size();
@@ -532,7 +547,7 @@ public final class SpectralEvaluation {
             }
         }
         double mse = sum / count;
-        double psnr = mse == 0 ? LOSSLESS_PSNR : 10 * Math.log10(255.0 * 255.0 / mse);
+        double psnr = mse == 0 ? LOSSLESS_PSNR : 10 * StrictMath.log10(255.0 * 255.0 / mse);
         return new double[] {psnr, Math.sqrt(mse)};
     }
 

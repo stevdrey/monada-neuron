@@ -12,8 +12,9 @@ H-S1: every plane inverts within `6.0e-6` of its round trip tolerance (`1e-9 · 
 stays below `2.2e-6` of it, Parseval holds to `1.3e-13` relative, the 144 planes with exact bin gold match it within
 `1.6e-3` of the `1e-12 · W · H` tolerance, the 96 tone and step planes match the independent direct sum within `7.7e-3`
 of it, the tone ids put their dominant pair on the gold bins, the four inverse planes re encode to the fixture's exact
-bytes, and two runs give the same digest. H-S3 (`W · H / 8` reals, 40 dB) is informational at V4 and fails on
-validation, as the contract allows: 8 of 26 validation images fall below 40 dB. Destroying the phase is far worse than
+bytes, and two runs give the same digest. H-S3 (`W · H / 8` reals, 40 dB mean PSNR) is informational at V4 and
+meets its validation threshold: the mean is `73.37 dB` and the median `100 dB`, although 8 of 26 validation images
+fall below 40 dB on their own. Destroying the phase is far worse than
 truncating: the median validation PSNR drops from `100 dB` to `33.7 dB` at equal `K`.
 
 ## What was built
@@ -79,8 +80,9 @@ Arrays are copied in before they are checked and copied out on every read, so no
 ## Results (H-S1 on every split, lossless)
 
 `./gradlew :monada-neuron-evaluation:runSpectralEvaluation`, digest
-`6df8f5220b2934462a27739745bc31015684f79d1f58b0037dab8c9f777d5713`, identical across the cold and the warm run and
-across fresh JVM runs. Ratios are the worst error over its Section 9.2 tolerance; at most `1` holds.
+`3a6e53c5e5dca30ec993147734bcbd9d859374452311f8587c1cd0fb1d62a54e`, identical across the cold and the warm run,
+across fresh JVM runs, and with the `log10` intrinsic disabled (`-XX:DisableIntrinsic=_dlog10`): PSNR uses
+`StrictMath.log10`. Ratios are the worst error over its Section 9.2 tolerance; at most `1` holds.
 
 | Split | Images | Holding | Bytes identical | Round trip ratio | Imaginary ratio | Parseval (relative) | Gold planes, ratio | Reference planes, ratio | Tone pairs |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- | :--- | :--- |
@@ -179,11 +181,14 @@ Raw JSON: `monada-neuron-evaluation/build/reports/jmh/dft2d.json` (build output,
 
 ## Negative results and limits
 
-- **H-S3 fails on validation (informational).** At `K = W · H / 8` reals, 8 of 26 validation images and 12 of 44
-  train images are below 40 dB: noise (`c-deg-04` 12.9 to 13.1 dB), impulses (30.7 dB at 32, 36.8 at 64), every
-  shape render (21.8 to 30.5 dB: hard silhouette edges spread energy over many bins) and the radial gradient at 32
-  (47.9 dB passes, 55.2 at 64). Flat, tone, checkerboard and step ids reach `100 dB`, because their energy sits in a few
-  bins. The contract records this as an allowed negative result (Section 10); it feeds the spectral arm of V6.
+- **H-S3 meets its threshold, but many images miss the bar individually (informational).** Section 10 refutes H-S3
+  only when the validation mean PSNR is below 40 dB; at `K = W · H / 8` reals the mean is `73.37 dB` (train `79.33 dB`),
+  so H-S3 holds on validation at V4. The mean is lifted by the ids that reconstruct exactly and enter at `100 dB`
+  (Section 9.1), which is why the median and the count below 40 dB are reported beside it: 8 of 26 validation images
+  and 12 of 44 train images fall below 40 dB. They are noise (`c-deg-04` and `c-deg-05`, 12.9 to 13.1 dB), impulses
+  (30.7 dB at 32, 36.8 at 64) and every shape render (21.8 to 30.5 dB: hard silhouette edges spread energy over many
+  bins). The radial gradient clears the bar (47.9 dB at 32, 55.2 at 64). Flat, tone, checkerboard and step ids reach
+  `100 dB`, because their energy sits in a few bins. The per image misses feed the spectral arm of V6.
 - **Phase carries the layout.** With magnitudes kept and phases set to `0`, the median validation PSNR is `53.6 dB`
   with every bin and `33.7 dB` at `K`; the train median falls to about `11 dB`. A cell one checkerboard turns into its
   negative (`0 dB`: its only non DC bin has phase `π`), steps and gradients collapse to 4 to 9 dB, and a phase shifted
@@ -238,5 +243,5 @@ mkdir -p monada-neuron-evaluation/build/reports/jmh
 | Heap and GC | default G1, max heap 8 241 807 360 bytes |
 | JMH settings | 2 forks, 5 warm up and 5 measurement iterations of 1 s, average time, 1 thread, `-prof gc` |
 | `cwebp` version | not used by this issue |
-| Determinism | exact: same digest across the cold and warm run and across fresh JVM runs |
+| Determinism | exact: same digest across the cold and warm run, across fresh JVM runs and with the `log10` intrinsic disabled |
 | Per fixture table | `monada-neuron-evaluation/build/visual-spectral/report.md` (build output, not committed) |

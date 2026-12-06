@@ -159,6 +159,9 @@ class SpectralEvaluationTest {
         SpectralEvaluation.ImageCase test = cases.stream().filter(c -> c.split() == FixtureSplit.TEST).findFirst()
                 .orElseThrow();
         assertThrows(IllegalArgumentException.class, () -> evaluation.lossy(test));
+        assertThrows(IllegalArgumentException.class,
+                () -> new SpectralEvaluation.ImageCase(test.fixture(), FixtureSplit.TRAIN),
+                "a test split fixture cannot be relabelled to reach the reconstructions");
 
         SpectralEvaluation.ImageCase step = cases.stream()
                 .filter(c -> c.label().equals("c-step-01@32")).findFirst().orElseThrow();
