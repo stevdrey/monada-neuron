@@ -315,7 +315,8 @@ class Dft2dTest {
         Spectrum2D spectrum = ok(Spectrum2D.of(4, 1, re, im, ColorSpace.LINEAR, ImageChannel.R));
 
         assertAll(
-                () -> assertEquals(Math.PI, spectrum.phase(0, 0), "-π becomes π"),
+                () -> assertEquals(Math.PI, spectrum.phase(0, 0),
+                        "-0.0 imaginary is stored as +0.0, so the phase is π"),
                 () -> assertEquals(Math.PI, spectrum.phase(1, 0)),
                 () -> assertEquals(0L, Double.doubleToRawLongBits(spectrum.phase(2, 0)), "zero magnitude, phase +0"),
                 () -> assertEquals(0L, Double.doubleToRawLongBits(spectrum.phase(3, 0)), "-0.0 becomes +0.0"));

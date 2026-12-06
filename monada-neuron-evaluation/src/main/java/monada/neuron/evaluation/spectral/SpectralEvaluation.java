@@ -291,7 +291,7 @@ public final class SpectralEvaluation {
     }
 
     /** The largest magnitude or circular phase error against the gold; every bin not listed must be zero. */
-    private double goldError(Spectrum2D spectrum, Map<Integer, double[]> gold) {
+    double goldError(Spectrum2D spectrum, Map<Integer, double[]> gold) {
         int w = spectrum.width();
         int h = spectrum.height();
         double largest = 0;
@@ -320,7 +320,7 @@ public final class SpectralEvaluation {
     }
 
     /** Section 9.2's reference: a direct double sum with {@code θ} computed per term by {@code StrictMath}. */
-    private double referenceError(ImagePlane plane, Spectrum2D spectrum) {
+    double referenceError(ImagePlane plane, Spectrum2D spectrum) {
         double[][] reference = references.computeIfAbsent(plane, this::reference);
         int w = plane.width();
         double worst = 0;

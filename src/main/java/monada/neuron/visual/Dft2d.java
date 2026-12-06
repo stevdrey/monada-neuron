@@ -21,9 +21,10 @@ package monada.neuron.visual;
  *
  * <p><b>Cost.</b> {@code W · H · (W + H)} complex multiply adds per plane (about 0.5 M at 64x64), against
  * {@code W² · H²} for a direct double sum. Retained storage is the output, {@code 2 · W · H} doubles forward and
- * {@code W · H} inverse; working memory is the two trigonometric tables and one column buffer forward, plus one
- * {@code 2 · W · H} intermediate plane inverse. Nothing is cached between calls, no FFT is used, and rectangular and
- * non power of two sizes take the same path.
+ * {@code W · H} inverse; working memory is the trigonometric tables (one cosine and one sine table per axis, shared
+ * when {@code W = H}) and two column buffers in both directions, plus one {@code 2 · W · H} intermediate complex plane
+ * inverse. Nothing is cached between calls, no FFT is used, and rectangular and non power of two sizes take the same
+ * path.
  *
  * <p><b>Input.</b> The plane's stored values, in whatever color space they are: the transform never linearizes or
  * encodes, and the spectrum records the color space and channel it was computed on. A spectrum is a description of how

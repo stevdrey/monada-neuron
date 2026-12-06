@@ -6,10 +6,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
+import java.util.SplittableRandom;
 import monada.neuron.evaluation.visual.FixtureSplit;
 import monada.neuron.evaluation.visual.VisualFixtureCorpus;
 import monada.neuron.visual.ColorSpace;
+import monada.neuron.visual.Dft2d;
 import monada.neuron.visual.ImageChannel;
+import monada.neuron.visual.ImagePlane;
 import monada.neuron.visual.Result;
 import monada.neuron.visual.Spectrum2D;
 import org.junit.jupiter.api.BeforeAll;
@@ -71,7 +75,7 @@ class SpectralEvaluationTest {
     }
 
     @Test
-    void theGoldRejectsASpectrumThatMissesABin() {
+    void theGoldTablesHaveTheSectionEightNineBinCounts() {
         int n = 32;
         double[] re = new double[n * n];
         re[0] = n * n;
@@ -86,6 +90,44 @@ class SpectralEvaluationTest {
                 () -> assertEquals(8 * 8 + 1, evaluation.gold("c-chk-04", ImageChannel.R, n).size()),
                 () -> assertEquals(null, evaluation.gold("c-step-01", ImageChannel.R, n)),
                 () -> assertEquals(n * n, flatWhite.re(0, 0)));
+    }
+
+    @Test
+    void theGoldAndReferenceChecksFlagAPerturbedSpectrum() {
+        int n = 32;
+        double tolerance = 1e-12 * n * n;
+        Map<Integer, double[]> white = evaluation.gold("c-flat-02", ImageChannel.R, n);
+        double[] exact = new double[n * n];
+        exact[0] = n * n;
+        double[] offDc = exact.clone();
+        offDc[0] += 1e-6;
+        double[] extraBin = exact.clone();
+        extraBin[1] = 1e-6;
+
+        SplittableRandom random = new SplittableRandom(148);
+        double[] samples = new double[64];
+        for (int i = 0; i < samples.length; i++) {
+            samples[i] = random.nextDouble();
+        }
+        ImagePlane plane = ok(ImagePlane.of(8, 8, samples, ColorSpace.SRGB));
+        Spectrum2D reference = ok(new Dft2d().forward(plane, ImageChannel.R));
+        double[] shifted = reference.re();
+        shifted[9] += 1e-6;
+        Spectrum2D perturbed = ok(Spectrum2D.of(8, 8, shifted, reference.im(), ColorSpace.SRGB, ImageChannel.R));
+        double referenceTolerance = 1e-12 * 8 * 8;
+
+        assertAll(
+                () -> assertTrue(evaluation.goldError(spectrum(n, exact), white) / tolerance <= 1, "exact DC"),
+                () -> assertTrue(evaluation.goldError(spectrum(n, offDc), white) / tolerance > 1, "DC off by 1e-6"),
+                () -> assertTrue(evaluation.goldError(spectrum(n, extraBin), white) / tolerance > 1,
+                        "an unlisted bin must be zero"),
+                () -> assertTrue(evaluation.referenceError(plane, reference) / referenceTolerance <= 1, "reference"),
+                () -> assertTrue(evaluation.referenceError(plane, perturbed) / referenceTolerance > 1,
+                        "one part off by 1e-6"));
+    }
+
+    private Spectrum2D spectrum(int n, double[] re) {
+        return ok(Spectrum2D.of(n, n, re, new double[n * n], ColorSpace.SRGB, ImageChannel.R));
     }
 
     @Test

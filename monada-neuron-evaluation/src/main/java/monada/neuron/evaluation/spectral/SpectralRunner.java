@@ -68,27 +68,27 @@ public final class SpectralRunner {
         VisualFixtureCorpus corpus;
         List<SpectralEvaluation.Evaluated> cold;
         List<SpectralEvaluation.Evaluated> warm;
-        List<Reconstructed> reconstructed = new ArrayList<>();
+        List<Reconstructed> coldLossy;
+        List<Reconstructed> warmLossy;
         try {
             corpus = VisualFixtureCorpus.open();
             // Every split for H-S1: the checks are lossless (Section 8.10).
             List<SpectralEvaluation.ImageCase> cases = evaluation.cases(corpus.loadEverySplitForLosslessChecks());
             cold = evaluation.evaluate(cases);
             warm = evaluation.evaluate(cases);
-            // Reconstructions on train and validation only: the test split is single use (Section 8.10).
-            for (FixtureSplit split : new FixtureSplit[] {FixtureSplit.TRAIN, FixtureSplit.VALIDATION}) {
-                for (SpectralEvaluation.ImageCase imageCase : evaluation.cases(corpus.load(split))) {
-                    reconstructed.add(new Reconstructed(imageCase, evaluation.lossy(imageCase)));
-                }
-            }
+            // Twice, like H-S1, so the determinism check covers the reconstructions too.
+            coldLossy = reconstruct(corpus);
+            warmLossy = reconstruct(corpus);
         } catch (RuntimeException e) {
             err.println("cannot load or evaluate the fixtures: " + e);
             return 2;
         }
-        String digest = digest(cold, reconstructed);
-        boolean deterministic = digest.equals(digest(warm, reconstructed));
+        String digest = digest(cold, coldLossy);
+        boolean deterministic = digest.equals(digest(warm, warmLossy));
         long holding = warm.stream().filter(e -> e.lossless().holds()).count();
-        boolean go = holding == warm.size() && deterministic;
+        // An empty corpus is a failure, not a vacuous pass.
+        boolean go = !warm.isEmpty() && holding == warm.size() && deterministic;
+        List<Reconstructed> reconstructed = warmLossy;
 
         List<String> lines = new ArrayList<>();
         header(lines, corpus, digest, deterministic, go, holding, warm.size());
@@ -113,6 +113,17 @@ public final class SpectralRunner {
                 + deterministic + "; digest " + digest);
         out.println("report written to " + outputDir.resolve("report.md"));
         return go ? 0 : 1;
+    }
+
+    /** Reconstructions on train and validation only: the test split is single use (Section 8.10). */
+    private List<Reconstructed> reconstruct(VisualFixtureCorpus corpus) {
+        List<Reconstructed> reconstructed = new ArrayList<>();
+        for (FixtureSplit split : new FixtureSplit[] {FixtureSplit.TRAIN, FixtureSplit.VALIDATION}) {
+            for (SpectralEvaluation.ImageCase imageCase : evaluation.cases(corpus.load(split))) {
+                reconstructed.add(new Reconstructed(imageCase, evaluation.lossy(imageCase)));
+            }
+        }
+        return reconstructed;
     }
 
     private void header(List<String> lines, VisualFixtureCorpus corpus, String digest, boolean deterministic,

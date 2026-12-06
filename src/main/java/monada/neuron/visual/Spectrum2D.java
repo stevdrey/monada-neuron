@@ -180,6 +180,7 @@ public final class Spectrum2D {
     public double phase(int u, int v) {
         int i = index(u, v);
         double phase = StrictMath.atan2(im[i], re[i]);
+        // Unreachable today (-0.0 is never stored, so atan2 never returns -π); kept so (-π, π] survives a new path.
         return phase == -Math.PI ? Math.PI : phase + 0.0;
     }
 
