@@ -149,3 +149,9 @@ hashed as values) all favor packed.
 - A flat plane wrapped in a validating, bounds checked class would be slower than the bare arrays measured here.
 - Writes are not measured: a mask is immutable, and the only writer is the rasterizer, which fills a fresh word
   array.
+
+## Follow up (issue #216)
+
+The share of the mask read in the fitter of #144 and the tracer of #145, which the `Share of end to end` field above
+lists as `pending`, is measured in [visual-mask-read-share.md](visual-mask-read-share.md). The numbers in this
+document are unchanged.
