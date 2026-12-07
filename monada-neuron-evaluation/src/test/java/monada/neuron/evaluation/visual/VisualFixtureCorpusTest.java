@@ -193,6 +193,19 @@ class VisualFixtureCorpusTest {
     }
 
     @Test
+    void aCarriageReturnWithNoLfAfterItIsRejectedAtItsOwnLine() {
+        // covers: issue #218. A check for the pair CR LF alone would let this one through.
+        List<String> lines = new ArrayList<>(corpus.manifest().lines());
+        String line = lines.get(6);
+        lines.set(6, line.substring(0, line.length() / 2) + "\r" + line.substring(line.length() / 2));
+        String text = String.join("\n", lines) + "\n";
+
+        var defect = assertThrows(IllegalStateException.class, () -> VisualFixtureCorpus.manifestOf(text));
+
+        assertTrue(defect.getMessage().startsWith("manifest line 7: found a carriage return"), defect.getMessage());
+    }
+
+    @Test
     void aManifestWhoseLastLineHasNoLfIsRejected() {
         String text = committedText();
 

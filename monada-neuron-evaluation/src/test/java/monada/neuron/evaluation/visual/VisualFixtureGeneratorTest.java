@@ -153,6 +153,19 @@ class VisualFixtureGeneratorTest {
     }
 
     @Test
+    void aCwebpThatCannotBeStartedLeavesAnExistingOutputDirectoryExactlyAsItWas() throws IOException {
+        // Needs no shell, so it also runs on Windows (issue #218).
+        Path output = Files.createDirectories(work.resolve("corpus"));
+        Files.writeString(output.resolve("manifest-v1.tsv"), "kept");
+
+        assertEquals(1, run("--output-dir", output.toString(), "--cwebp", work.resolve("absent").toString()));
+
+        assertTrue(errors().contains("could not run"), errors());
+        assertEquals(List.of("manifest-v1.tsv"), names(output));
+        assertEquals("kept", Files.readString(output.resolve("manifest-v1.tsv")));
+    }
+
+    @Test
     @DisabledOnOs(value = OS.WINDOWS, disabledReason = NEEDS_SH)
     void aFailedRunLeavesAnExistingOutputDirectoryExactlyAsItWas() throws IOException {
         Path output = Files.createDirectories(work.resolve("corpus"));
