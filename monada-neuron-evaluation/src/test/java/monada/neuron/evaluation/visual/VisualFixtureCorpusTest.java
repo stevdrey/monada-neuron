@@ -158,4 +158,60 @@ class VisualFixtureCorpusTest {
     void aLoadMustNameItsSplit() {
         assertThrows(NullPointerException.class, () -> corpus.load(null));
     }
+
+    private String committedText() {
+        return String.join("\n", corpus.manifest().lines()) + "\n";
+    }
+
+    @Test
+    void theCommittedManifestTextReadsBackToTheCommittedManifest() {
+        assertEquals(corpus.manifest(), VisualFixtureCorpus.manifestOf(committedText()));
+    }
+
+    @Test
+    void aManifestCheckedOutWithCrlfLineEndsIsRejectedWithAMessageThatNamesTheLineEnding() {
+        // covers: issue #218. This is the file a Windows checkout with core.autocrlf=true would hold.
+        String crlf = committedText().replace("\n", "\r\n");
+
+        var defect = assertThrows(IllegalStateException.class, () -> VisualFixtureCorpus.manifestOf(crlf));
+
+        assertEquals("manifest line 1: found a carriage return; the manifest must use LF line ends, not CRLF "
+                + "(a checkout with core.autocrlf=true converts them unless .gitattributes pins eol=lf)",
+                defect.getMessage());
+    }
+
+    @Test
+    void aSingleCarriageReturnIsRejectedAtItsOwnLine() {
+        // covers: issue #218
+        List<String> lines = new ArrayList<>(corpus.manifest().lines());
+        lines.set(6, lines.get(6) + "\r");
+        String text = String.join("\n", lines) + "\n";
+
+        var defect = assertThrows(IllegalStateException.class, () -> VisualFixtureCorpus.manifestOf(text));
+
+        assertTrue(defect.getMessage().startsWith("manifest line 7: found a carriage return"), defect.getMessage());
+    }
+
+    @Test
+    void aCarriageReturnWithNoLfAfterItIsRejectedAtItsOwnLine() {
+        // covers: issue #218. A check for the pair CR LF alone would let this one through.
+        List<String> lines = new ArrayList<>(corpus.manifest().lines());
+        String line = lines.get(6);
+        lines.set(6, line.substring(0, line.length() / 2) + "\r" + line.substring(line.length() / 2));
+        String text = String.join("\n", lines) + "\n";
+
+        var defect = assertThrows(IllegalStateException.class, () -> VisualFixtureCorpus.manifestOf(text));
+
+        assertTrue(defect.getMessage().startsWith("manifest line 7: found a carriage return"), defect.getMessage());
+    }
+
+    @Test
+    void aManifestWhoseLastLineHasNoLfIsRejected() {
+        String text = committedText();
+
+        var defect = assertThrows(IllegalStateException.class,
+                () -> VisualFixtureCorpus.manifestOf(text.substring(0, text.length() - 1)));
+
+        assertEquals("manifest: the last line must end in LF", defect.getMessage());
+    }
 }

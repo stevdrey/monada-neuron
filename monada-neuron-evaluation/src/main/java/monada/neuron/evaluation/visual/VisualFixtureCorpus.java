@@ -36,22 +36,34 @@ public final class VisualFixtureCorpus {
      * Opens the corpus over the committed manifest.
      *
      * @return the corpus
-     * @throws IllegalStateException naming the manifest line when the committed manifest is defective
+     * @throws IllegalStateException naming the manifest line when the committed manifest is defective, and naming the
+     *         line ending when the file holds a carriage return
      */
     public static VisualFixtureCorpus open() {
         try (InputStream in = VisualFixtureCorpus.class.getResourceAsStream(MANIFEST_RESOURCE)) {
             if (in == null) {
                 throw new IllegalStateException("missing resource " + MANIFEST_RESOURCE);
             }
-            String text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-            if (!text.endsWith("\n")) {
-                throw new IllegalStateException("manifest: the last line must end in LF");
-            }
-            return over(VisualFixtureManifest.parse(
-                    Arrays.asList(text.substring(0, text.length() - 1).split("\n", -1))));
+            return over(manifestOf(new String(in.readAllBytes(), StandardCharsets.UTF_8)));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /** The manifest held by the whole text of a manifest file, which must use LF line ends (contract Section 8.3). */
+    static VisualFixtureManifest manifestOf(String text) {
+        // Checked before the header: with CRLF line ends the header check fails first and never names the cause.
+        int carriageReturn = text.indexOf('\r');
+        if (carriageReturn >= 0) {
+            long line = 1 + text.substring(0, carriageReturn).chars().filter(c -> c == '\n').count();
+            throw new IllegalStateException("manifest line " + line + ": found a carriage return; the manifest must"
+                    + " use LF line ends, not CRLF (a checkout with core.autocrlf=true converts them unless"
+                    + " .gitattributes pins eol=lf)");
+        }
+        if (!text.endsWith("\n")) {
+            throw new IllegalStateException("manifest: the last line must end in LF");
+        }
+        return VisualFixtureManifest.parse(Arrays.asList(text.substring(0, text.length() - 1).split("\n", -1)));
     }
 
     /** A corpus over a given manifest, so tests can load against a tampered one. */
