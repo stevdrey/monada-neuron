@@ -76,6 +76,12 @@ class MaskReadShareBenchmarkTest {
     }
 
     @ParameterizedTest
+    @CsvSource({"triangle,32,115", "triangle,64,457"})
+    void theTriangleIsTheTurnedScaleneOfTheFitterBenchmark(String workload, int size, int lit) {
+        assertEquals(lit, benchmark(workload, size).mask.cardinality());
+    }
+
+    @ParameterizedTest
     @CsvSource({"32", "64"})
     void theNoiseMaskIsAboutHalfLit(int size) {
         int lit = benchmark("noise", size).mask.cardinality();
@@ -105,7 +111,7 @@ class MaskReadShareBenchmarkTest {
     void theFitArmRunsEveryCandidateOnNoise(int size) {
         FitResult result = ok(benchmark("noise", size).fit());
 
-        assertInstanceOf(FitResult.Abstain.class, result);
+        assertEquals(new FitResult.Abstain(AbstainReason.NO_PRIMITIVE_ABOVE_MARGIN), result);
     }
 
     @ParameterizedTest

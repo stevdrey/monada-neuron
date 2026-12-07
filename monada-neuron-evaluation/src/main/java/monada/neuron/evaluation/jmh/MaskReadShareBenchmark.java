@@ -36,10 +36,11 @@ import org.openjdk.jmh.annotations.Warmup;
  *
  * <p>Both the fitter and the tracer read the mask in one place: a full {@code get(x, y)} scan that unpacks it into a
  * private {@code boolean[]} ({@code MaskStatistics.of}, once per fit; {@code PixelContours.pixels}, twice per
- * {@code Contour.of}). The {@code unpack*} arms time that loop alone, with the same shape and the same allocation,
- * from four sources: the packed mask through {@code get}, a bare {@code boolean[]} plane, a bare {@code byte[]}
- * plane, and the packed words through {@link BinaryMask#words()} (bit by bit, and word by word). Dividing an unpack
- * time by an end to end time gives the share of the mask read in that workload.
+ * {@code Contour.of}, where the second scan is of a 1x1 raster when the mask has no ring). The {@code unpack*} arms
+ * time that loop alone, with the same shape and the same allocation, from four sources: the packed mask through
+ * {@code get}, a bare {@code boolean[]} plane, a bare {@code byte[]} plane, and the packed words through
+ * {@link BinaryMask#words()} (bit by bit, and word by word). Dividing an unpack time by an end to end time gives the
+ * share of the mask read in that workload.
  *
  * <p>Masks, built in setup: {@code circle} (the disc of {@code BinaryMaskLayoutBenchmark}), {@code triangle} (the
  * scalene {@code T3} turned 100 degrees, as in {@code PrimitiveFitterBenchmark}), {@code noise} (half the pixels lit
