@@ -1,6 +1,8 @@
 package monada.neuron.evaluation.visual;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.ByteArrayOutputStream;
@@ -21,6 +23,8 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class VisualFixtureGeneratorTest {
+
+    private static final String NEEDS_SH = "the cwebp stand in is a /bin/sh script (issue #218)";
 
     @TempDir
     Path work;
@@ -121,6 +125,7 @@ class VisualFixtureGeneratorTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = NEEDS_SH)
     void withCwebpTheRunRecordsBothWebpSizesAndTheVersionLine() throws IOException {
         Path output = work.resolve("corpus");
         Path cwebp = fakeCwebp("  echo 'fake 1.2.3'; echo 'libsharpyuv: 0.4'; exit 0");
@@ -136,6 +141,7 @@ class VisualFixtureGeneratorTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = NEEDS_SH)
     void aCwebpThatExitsNonZeroFailsTheRunAndLeavesNoOutputDirectory() throws IOException {
         Path output = work.resolve("corpus");
         Path cwebp = fakeCwebp("  exit 3");
@@ -147,6 +153,7 @@ class VisualFixtureGeneratorTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = NEEDS_SH)
     void aFailedRunLeavesAnExistingOutputDirectoryExactlyAsItWas() throws IOException {
         Path output = Files.createDirectories(work.resolve("corpus"));
         Files.writeString(output.resolve("manifest-v1.tsv"), "kept");
@@ -188,6 +195,7 @@ class VisualFixtureGeneratorTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = NEEDS_SH)
     void aCwebpThatExitsZeroButWritesNoFileFailsTheRunAndLeavesNoOutputDirectory() throws IOException {
         // covers: AC-7
         Path output = work.resolve("corpus");
@@ -217,6 +225,7 @@ class VisualFixtureGeneratorTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = NEEDS_SH)
     void aCwebpThatNeverExitsIsStoppedAtTheTimeLimitAndNamedInTheError() throws IOException {
         // covers: AC-7
         Path hanging = work.resolve("hanging-cwebp");
@@ -243,6 +252,7 @@ class VisualFixtureGeneratorTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = NEEDS_SH)
     void aCleanupThatFailsStillReportsTheFirstErrorAndExitsWithStatusOne() throws IOException {
         // covers: AC-7. The fake encoder locks the staging folder, so deleting it afterwards fails.
         Path output = work.resolve("corpus");
