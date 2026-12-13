@@ -372,6 +372,53 @@ class VisualGeometryTest {
                 .sorted()
                 .toList();
 
-        assertEquals(List.of("canonicalMask", "primitive"), fields);
+        // pointTest and smallerSide (issue #150) are derived from the primitive alone, like the witness mask.
+        assertEquals(List.of("canonicalMask", "pointTest", "primitive", "smallerSide"), fields);
+    }
+
+    // Spec 0017 (issue #150): the derived values every renderer reads from the geometry.
+
+    @Test
+    void theCompiledPointTestIsBuiltOnceAndAgreesWithTheWitnessMask() {
+        for (ShapePrimitive shape : List.of(CIRCLE, SQUARE, T1, VisualFixtures.DUCK, VisualFixtures.RING)) {
+            VisualGeometry geometry = ok(VisualGeometry.canonicalize(shape)).geometry();
+
+            assertSame(geometry.pointTest(), geometry.pointTest());
+            assertEquals(geometry.canonicalMask(),
+                    new CenterRuleRasterizer().render(geometry.pointTest(), IDENTITY, VisualGeometry.WITNESS_SIZE));
+            assertEquals(geometry.canonicalMask(),
+                    new CenterRuleRasterizer().render(geometry.primitive(), IDENTITY, VisualGeometry.WITNESS_SIZE));
+        }
+    }
+
+    @Test
+    void theCachedSmallerSideIsTheOneTheInstanceRasterizerDerives() {
+        for (ShapePrimitive shape : List.of(CIRCLE, SQUARE, T1, VisualFixtures.T3, VisualFixtures.DUCK,
+                VisualFixtures.RING, VisualFixtures.TWO_CIRCLES, VisualFixtures.NOTCH)) {
+            VisualGeometry geometry = ok(VisualGeometry.canonicalize(shape)).geometry();
+
+            assertEquals(InstanceRasterizer.smallerSide(geometry), geometry.smallerSide());
+        }
+    }
+
+    @Test
+    void theSmallerSideIsTheSmallerExtentOfTheCanonicalBoundingBox() {
+        assertEquals(1.0, ok(VisualGeometry.canonicalize(CIRCLE)).geometry().smallerSide());
+        assertEquals(1.0, ok(VisualGeometry.canonicalize(VisualFixtures.RING)).geometry().smallerSide());
+        // T1 spans x 0 to 1 and y 275 to 3821 on the grid.
+        assertEquals(g(3821) - g(275), ok(VisualGeometry.canonicalize(T1)).geometry().smallerSide());
+        // Two circles side by side: the union of the parts is 1 wide and one diameter high.
+        assertEquals(2 * g(964), ok(VisualGeometry.canonicalize(VisualFixtures.TWO_CIRCLES)).geometry().smallerSide());
+    }
+
+    @Test
+    void theDerivedValuesAreNotPartOfTheValueOrThePublicSurface() throws Exception {
+        VisualGeometry first = ok(VisualGeometry.canonicalize(CIRCLE)).geometry();
+        VisualGeometry second = ok(VisualGeometry.canonicalize(new Circle(0.25, 0.25, 0.125))).geometry();
+
+        assertEquals(first, second);
+        assertEquals(first.hashCode(), second.hashCode());
+        assertTrue(!Modifier.isPublic(VisualGeometry.class.getDeclaredMethod("pointTest").getModifiers()));
+        assertTrue(!Modifier.isPublic(VisualGeometry.class.getDeclaredMethod("smallerSide").getModifiers()));
     }
 }

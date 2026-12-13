@@ -13,7 +13,8 @@ import java.util.List;
  *
  * <p>Besides whole rasters, the class hands out a {@link Placement}: one compiled shape at one pose, tested pixel by
  * pixel. The primitive fitter (issue #144) scores thousands of poses with it without allocating a raster per pose,
- * and every pixel decision it makes is the decision {@link #render} makes.
+ * and every pixel decision it makes is the decision {@link #render} makes. The compositor (issue #150) aims one
+ * placement at each of its layers in turn, and reads the canonical point of a covered pixel from it for textures.
  */
 final class CenterRuleRasterizer {
 
@@ -27,7 +28,32 @@ final class CenterRuleRasterizer {
         if (n < 1 || n > BinaryMask.MAX_SIZE) {
             throw new IllegalArgumentException("n must be in [1, 64], was " + n);
         }
+        // The scan is written out here and not delegated to the compiled overload: delegating made the JIT lose
+        // sight of the freshly compiled test and cost about 70% on ShapeInstanceReuseBenchmark.rasterPerInstance.
         Placement placement = place(compile(primitive), pose.tx(), pose.ty(), pose.scale(), pose.rotation());
+        long[] words = new long[(n * n + 63) >>> 6];
+        for (int y = 0; y < n; y++) {
+            for (int x = 0; x < n; x++) {
+                if (placement.covers(x, y, n)) {
+                    int bit = y * n + x;
+                    words[bit >>> 6] |= 1L << bit;
+                }
+            }
+        }
+        return new BinaryMask(n, n, words);
+    }
+
+    /**
+     * Renders an already compiled {@code shape} posed by {@code pose} into an {@code n x n} mask, so a caller that
+     * keeps the compiled test (a {@link VisualGeometry} does) never compiles it again.
+     *
+     * @throws IllegalArgumentException when {@code n} is outside {@code [1, 64]}
+     */
+    BinaryMask render(PointTest shape, Transform2D pose, int n) {
+        if (n < 1 || n > BinaryMask.MAX_SIZE) {
+            throw new IllegalArgumentException("n must be in [1, 64], was " + n);
+        }
+        Placement placement = place(shape, pose.tx(), pose.ty(), pose.scale(), pose.rotation());
         long[] words = new long[(n * n + 63) >>> 6];
         for (int y = 0; y < n; y++) {
             for (int x = 0; x < n; x++) {
@@ -46,6 +72,14 @@ final class CenterRuleRasterizer {
      */
     Placement place(PointTest shape, double tx, double ty, double scale, double rotation) {
         return new Placement(shape, tx, ty, scale, StrictMath.cos(rotation), StrictMath.sin(rotation));
+    }
+
+    /**
+     * A placement that covers nothing until it is {@link Placement#aim aimed}: for a caller that aims one placement
+     * at many shapes in turn and wants the first aim to behave as every later one.
+     */
+    Placement unaimed() {
+        return new Placement((u, v) -> false, 0, 0, 1, 1, 0);
     }
 
     /** The closed inside test of {@code primitive} in its own canonical frame. */
@@ -120,15 +154,19 @@ final class CenterRuleRasterizer {
     /**
      * A compiled shape at one pose: the per pixel test of Section 4.4 with the trigonometry of the pose evaluated
      * once.
+     *
+     * <p>A placement can be {@link #aim aimed} again at another shape and pose, which is how the compositor draws
+     * 256 layers without allocating per layer. A placement that is aimed again must stay with its one caller: it is
+     * not safe to share across threads, and {@link CenterRuleRasterizer#place} always hands out a fresh one.
      */
     static final class Placement {
 
-        private final PointTest shape;
-        private final double tx;
-        private final double ty;
-        private final double scale;
-        private final double cos;
-        private final double sin;
+        private PointTest shape;
+        private double tx;
+        private double ty;
+        private double scale;
+        private double cos;
+        private double sin;
 
         private Placement(PointTest shape, double tx, double ty, double scale, double cos, double sin) {
             this.shape = shape;
@@ -137,6 +175,29 @@ final class CenterRuleRasterizer {
             this.scale = scale;
             this.cos = cos;
             this.sin = sin;
+        }
+
+        /**
+         * Points this placement at another compiled shape and pose, setting the same six values
+         * {@link CenterRuleRasterizer#place} sets. The pose values must be those of a valid {@link Transform2D}.
+         *
+         * <p>A rotation of zero takes {@code cos = 1} and {@code sin = 0} without calling {@link StrictMath}, which
+         * returns exactly those values for zero. The JDK's {@code StrictMath.sin} and {@code cos} each allocate a two
+         * element scratch array (JDK 27, {@code FdLibm}), which the JIT removes only sometimes, so the shortcut is
+         * what keeps an unrotated layer free of allocation by construction. A rotated layer can cost those 64 bytes.
+         */
+        void aim(PointTest shape, double tx, double ty, double scale, double rotation) {
+            this.shape = shape;
+            this.tx = tx;
+            this.ty = ty;
+            this.scale = scale;
+            if (rotation == 0) {
+                this.cos = 1;
+                this.sin = 0;
+            } else {
+                this.cos = StrictMath.cos(rotation);
+                this.sin = StrictMath.sin(rotation);
+            }
         }
 
         /** The image of the canonical center {@code (0.5, 0.5)}, unit coordinates. */
@@ -154,11 +215,26 @@ final class CenterRuleRasterizer {
 
         /** Whether the center of pixel {@code (x, y)} of an {@code n x n} raster is inside the posed shape. */
         boolean covers(int x, int y, int n) {
+            double u = u(x, y, n);
+            double v = v(x, y, n);
+            return u >= 0 && u <= 1 && v >= 0 && v <= 1 && shape.contains(u, v);
+        }
+
+        /**
+         * The canonical {@code u} of the center of pixel {@code (x, y)} of an {@code n x n} raster (Section 4.4). It
+         * is inside {@code [0, 1]} for every pixel {@link #covers} accepts.
+         */
+        double u(int x, int y, int n) {
             double qx = (x + 0.5) / n - Transform2D.CENTER - tx;
             double qy = (y + 0.5) / n - Transform2D.CENTER - ty;
-            double u = (qx * cos + qy * sin) / scale + Transform2D.CENTER;
-            double v = (-qx * sin + qy * cos) / scale + Transform2D.CENTER;
-            return u >= 0 && u <= 1 && v >= 0 && v <= 1 && shape.contains(u, v);
+            return (qx * cos + qy * sin) / scale + Transform2D.CENTER;
+        }
+
+        /** The canonical {@code v} of the same pixel center; see {@link #u}. */
+        double v(int x, int y, int n) {
+            double qx = (x + 0.5) / n - Transform2D.CENTER - tx;
+            double qy = (y + 0.5) / n - Transform2D.CENTER - ty;
+            return (-qx * sin + qy * cos) / scale + Transform2D.CENTER;
         }
 
         /**
