@@ -2,8 +2,7 @@
 
 ## Status
 
-Proposed (issue #231). Nothing here is in force until the owner accepts it. ADR 0053 and `visual-geometry/1` stay
-unchanged, including the V5 budget.
+Accepted (issue #231). ADR 0053 and `visual-geometry/1` stay unchanged, including the V5 budget.
 
 ## Context
 

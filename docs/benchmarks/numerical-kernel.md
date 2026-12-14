@@ -1,7 +1,7 @@
 # Numerical Kernel Alternatives to StrictMath (Issue #231)
 
 Protocol: [numerical-kernel-v1.md](../experiments/numerical-kernel-v1.md), fixed before the first run, and
-[amendment 1](../experiments/numerical-kernel-v1-amendment.md), fixed before the second. Proposed decision:
+[amendment 1](../experiments/numerical-kernel-v1-amendment.md), fixed before the second. Decision:
 [ADR 0054](../adr/0054-keep-strictmath-trigonometry.md). No production code changed.
 
 ## Summary
@@ -22,7 +22,7 @@ Protocol: [numerical-kernel-v1.md](../experiments/numerical-kernel-v1.md), fixed
 | Candidate | Same bits | Cycles per pair, full range | Bytes per pair | Verdict |
 | --- | --- | ---: | ---: | --- |
 | `STRICT` | reference | 65.0 ±2.1 | 64 | keep |
-| `PREPARED` | yes, same calls | 0 after preparation | 0 after preparation | **local adoption**, proposed for #150 |
+| `PREPARED` | yes, same calls | 0 after preparation | 0 after preparation | **local adoption**, for #150 |
 | `PORT` | yes | **32.1 ±0.3** | **0** | **further research**, with triggers |
 | `PORT_SHARED` | yes | 35.7 ±0.2 | 0 | rejected: behind `PORT` on every distribution |
 | `PREPARED_PORT` | yes | as `PREPARED` | 0 | rejected: adds a kernel to save only the first evaluation |
