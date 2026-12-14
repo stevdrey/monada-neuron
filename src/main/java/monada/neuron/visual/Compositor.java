@@ -22,11 +22,10 @@ import java.util.List;
  * multiplies the appearance alpha. A layer with alpha {@code 0} draws nothing.
  *
  * <p><b>Reuse and memory.</b> A render reads each layer's geometry by reference and never copies, rebuilds or changes
- * one. Besides the four output sample arrays the compositor itself allocates a small fixed amount (under 1 KiB),
- * whatever the number of layers. One cost lies outside it: for a layer with a rotation other than zero the JDK's
- * {@code StrictMath.sin} and {@code cos} can allocate 64 bytes of scratch (JDK 27), so only unrotated layers are free
- * of allocation by construction. The list is read by index and is not copied: a caller must not change it during the
- * call.
+ * one. Besides the four output sample arrays a render allocates a small fixed amount (under 1 KiB), whatever the
+ * number of layers and whatever their rotations: it calls no trigonometry, because each {@link Layer} keeps the
+ * cosine and the sine of its pose from its construction (ADR 0054). The list is read by index and is not copied: a
+ * caller must not change it during the call.
  *
  * <p>Stateless and safe to share across threads. Two calls with equal input give bit identical images.
  */
@@ -100,7 +99,7 @@ public final class Compositor {
             if (placement == null) {
                 placement = rasterizer.unaimed();
             }
-            placement.aim(shape, pose.tx(), pose.ty(), pose.scale(), pose.rotation());
+            placement.aim(shape, pose.tx(), pose.ty(), pose.scale(), layer.poseCos(), layer.poseSin());
             switch (appearance.fill()) {
                 case Flat flat -> drawFlat(placement, flat, appearance.alpha(), w, r, g, b, a);
                 case Texture texture -> drawTexture(placement, texture.image(), appearance.alpha(), w, r, g, b, a);

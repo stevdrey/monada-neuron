@@ -226,7 +226,7 @@ public sealed interface Fill permits Flat, Texture {}
 public record Flat(double r, double g, double b) implements Fill {}
 public record Texture(RgbaImage image) implements Fill {}
 public record Appearance(Fill fill, double alpha) {}
-public record Layer(ShapeInstance instance, Appearance appearance) {}
+public final class Layer { Layer(ShapeInstance instance, Appearance appearance); ShapeInstance instance(); Appearance appearance(); }   // equality is the instance, then the appearance (Section 15.1)
 public final class Compositor { Result<RgbaImage> render(List<Layer> layers, int w, int h, ColorSpace out); }
 
 // monada.neuron.evaluation.visual: FixtureGenerator, FixtureManifest (proposed, owned by issue #142);
@@ -1372,12 +1372,15 @@ ADR or verdict.
   primitive ahead of the scan. The cached side is built by `InstanceRasterizer`'s own derivation, so the two pixel
   rule has one definition. **Limit found while
   building:** on JDK 27, `StrictMath.sin` and `StrictMath.cos` each allocate a two element scratch array
-  (`FdLibm`), 64 bytes per pose, which the JIT removes only for some call profiles. The compositor therefore takes
-  `cos = 1`, `sin = 0` directly for a rotation of exactly zero (bit identical to `StrictMath`), which makes the budget
-  hold by construction for unrotated layers. A layer with any other rotation can cost those 64 bytes inside the JDK:
-  eight rotated layers (the H-C1 case) stay inside the budget, 256 rotated layers can exceed it by up to `16 KiB`.
-  That excess is JDK scratch, not a geometry copy; whether it counts against the V5 budget is the maintainer's
-  ruling, asked on #150. The evidence (fixture replay, H-C1, benchmark report) follows in pull request 2.
+  (`FdLibm`), 64 bytes per pose, which the JIT removes only for some call profiles. ADR 0054 rules that this scratch
+  counts against the V5 budget and that each rotation is evaluated once per immutable owner. So `Layer` is a final
+  class and not a record: it has the same constructor and the same two accessors, its equality is the instance and
+  then the appearance, and it keeps the `cos` and `sin` of its pose as two derived package private values built at
+  construction. A rotation of exactly zero takes `cos = 1`, `sin = 0` without calling `StrictMath` (bit identical to
+  it). The compositor passes the pair of each layer to its placement, so a render calls no trigonometry and the budget
+  holds by construction for any rotation; the Section 4.4 values and arithmetic are unchanged ("once per render"
+  reads as at most once per render). Building a rotated layer can cost the 64 bytes instead, once, and a layer keeps
+  16 bytes more. A new pose is a new `Layer` on the same `VisualGeometry`, which is never compiled again. The evidence (fixture replay, H-C1, benchmark report) follows in pull request 2.
 
 ## 16. References
 

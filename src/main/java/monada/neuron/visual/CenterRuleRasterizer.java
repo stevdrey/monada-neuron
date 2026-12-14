@@ -179,25 +179,20 @@ final class CenterRuleRasterizer {
 
         /**
          * Points this placement at another compiled shape and pose, setting the same six values
-         * {@link CenterRuleRasterizer#place} sets. The pose values must be those of a valid {@link Transform2D}.
+         * {@link CenterRuleRasterizer#place} sets. The pose values must be those of a valid {@link Transform2D}, and
+         * {@code cos} and {@code sin} the {@link StrictMath} values of its rotation.
          *
-         * <p>A rotation of zero takes {@code cos = 1} and {@code sin = 0} without calling {@link StrictMath}, which
-         * returns exactly those values for zero. The JDK's {@code StrictMath.sin} and {@code cos} each allocate a two
-         * element scratch array (JDK 27, {@code FdLibm}), which the JIT removes only sometimes, so the shortcut is
-         * what keeps an unrotated layer free of allocation by construction. A rotated layer can cost those 64 bytes.
+         * <p>The pair is passed in and not evaluated here, so aiming never calls {@link StrictMath}: its {@code sin}
+         * and {@code cos} each allocate a two element scratch array (JDK 27, {@code FdLibm}), which the JIT removes
+         * only sometimes. The caller keeps the pair with the immutable owner of the pose (ADR 0054).
          */
-        void aim(PointTest shape, double tx, double ty, double scale, double rotation) {
+        void aim(PointTest shape, double tx, double ty, double scale, double cos, double sin) {
             this.shape = shape;
             this.tx = tx;
             this.ty = ty;
             this.scale = scale;
-            if (rotation == 0) {
-                this.cos = 1;
-                this.sin = 0;
-            } else {
-                this.cos = StrictMath.cos(rotation);
-                this.sin = StrictMath.sin(rotation);
-            }
+            this.cos = cos;
+            this.sin = sin;
         }
 
         /** The image of the canonical center {@code (0.5, 0.5)}, unit coordinates. */

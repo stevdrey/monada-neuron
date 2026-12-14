@@ -217,7 +217,8 @@ class CenterRuleRasterizerTest {
         for (Transform2D pose : VisualFixtures.GOLD_POSES) {
             for (var shape : List.of(duck, circle)) {
                 var fresh = rasterizer.place(shape, pose.tx(), pose.ty(), pose.scale(), pose.rotation());
-                reused.aim(shape, pose.tx(), pose.ty(), pose.scale(), pose.rotation());
+                reused.aim(shape, pose.tx(), pose.ty(), pose.scale(), StrictMath.cos(pose.rotation()),
+                        StrictMath.sin(pose.rotation()));
 
                 assertEquals(fresh.scale(), reused.scale());
                 assertEquals(fresh.centerX(), reused.centerX());
@@ -235,14 +236,15 @@ class CenterRuleRasterizerTest {
     }
 
     @Test
-    void anAimAtRotationZeroMatchesStrictMathBitForBit() {
+    void anAimWithThePairOneAndZeroMatchesAPlacementAtRotationZero() {
+        // The pair an unrotated Layer keeps without calling StrictMath.
         assertEquals(1.0, StrictMath.cos(0.0));
         assertEquals(0L, Double.doubleToRawLongBits(StrictMath.sin(0.0)));
         var shape = rasterizer.compile(VisualFixtures.T3);
         var aimed = rasterizer.unaimed();
         for (double zero : new double[] {0.0, -0.0}) {
             var fresh = rasterizer.place(shape, 0.2, -0.1, 0.375, zero);
-            aimed.aim(shape, 0.2, -0.1, 0.375, zero);
+            aimed.aim(shape, 0.2, -0.1, 0.375, 1, 0);
             for (int n : new int[] {1, 31, 64}) {
                 for (int y = 0; y < n; y++) {
                     for (int x = 0; x < n; x++) {

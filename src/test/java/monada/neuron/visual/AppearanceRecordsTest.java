@@ -9,13 +9,18 @@ import static monada.neuron.visual.VisualFixtures.ok;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.RecordComponent;
 import java.util.Arrays;
 import java.util.List;
+import monada.neuron.testsupport.AllocationProbe;
 import org.junit.jupiter.api.Test;
 
 class AppearanceRecordsTest {
@@ -23,6 +28,7 @@ class AppearanceRecordsTest {
     private static final double[] MALFORMED = {
             Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, -0.001, 1.5, Math.nextUp(1.0)};
 
+    private Object sink;
     private final Flat red = new Flat(1, 0, 0);
     private final ShapeInstance instance = new ShapeInstance(geometry(CIRCLE), BASE_POSE, 0);
 
@@ -109,8 +115,61 @@ class AppearanceRecordsTest {
     }
 
     @Test
+    void layerEqualityIsItsInstanceAndItsAppearance() {
+        var appearance = new Appearance(red, 0.5);
+        var layer = new Layer(instance, appearance);
+        var turned = new ShapeInstance(geometry(CIRCLE), new Transform2D(0, 0, 0.75, 1), 0);
+
+        assertAll(
+                () -> assertEquals(layer, new Layer(new ShapeInstance(geometry(CIRCLE), BASE_POSE, 0),
+                        new Appearance(new Flat(1, 0, 0), 0.5))),
+                () -> assertEquals(layer.hashCode(), new Layer(instance, appearance).hashCode()),
+                () -> assertNotEquals(layer, new Layer(turned, appearance)),
+                () -> assertNotEquals(layer, new Layer(instance, new Appearance(red, 1))),
+                () -> assertNotEquals(layer, null),
+                () -> assertNotEquals(layer, instance),
+                () -> assertEquals("Layer[instance=" + instance + ", appearance=" + appearance + "]",
+                        layer.toString()));
+    }
+
+    // ADR 0054: the trigonometry of a pose is evaluated once, by the layer that owns the pose.
+
+    @Test
+    void aLayerKeepsTheStrictMathPairOfItsPose() {
+        for (double rotation : new double[] {1, -2.5, Math.PI, 0x1.0p-40, Math.PI / 4}) {
+            var layer = new Layer(new ShapeInstance(geometry(CIRCLE), new Transform2D(0, 0, 0.75, rotation), 0),
+                    new Appearance(red, 1));
+
+            assertEquals(Double.doubleToRawLongBits(StrictMath.cos(rotation)),
+                    Double.doubleToRawLongBits(layer.poseCos()), "cos of " + rotation);
+            assertEquals(Double.doubleToRawLongBits(StrictMath.sin(rotation)),
+                    Double.doubleToRawLongBits(layer.poseSin()), "sin of " + rotation);
+        }
+    }
+
+    @Test
+    void anUnrotatedLayerHasThePairOneAndPositiveZero() {
+        var layer = new Layer(instance, new Appearance(red, 1));
+
+        assertEquals(0.0, instance.transform().rotation());
+        assertEquals(Double.doubleToRawLongBits(1.0), Double.doubleToRawLongBits(layer.poseCos()));
+        assertEquals(0L, Double.doubleToRawLongBits(layer.poseSin()));
+    }
+
+    @Test
+    void buildingAnUnrotatedLayerAllocatesOnlyTheLayer() {
+        var appearance = new Appearance(red, 1);
+        long empty = AllocationProbe.measure(2000, () -> sink = new Object());
+
+        long allocated = AllocationProbe.measure(2000, () -> sink = new Layer(instance, appearance));
+
+        // Two references and two doubles, 32 bytes at most; the scratch of a sine and a cosine would add 64 more.
+        assertTrue(allocated <= empty + 32, "a layer allocated " + allocated + " bytes, an object " + empty);
+    }
+
+    @Test
     void noAppearanceTypeCarriesALabelANameOrAnId() {
-        for (Class<?> type : new Class<?>[] {Flat.class, Texture.class, Appearance.class, Layer.class}) {
+        for (Class<?> type : new Class<?>[] {Flat.class, Texture.class, Appearance.class}) {
             for (RecordComponent component : type.getRecordComponents()) {
                 assertTrue(component.getType() != String.class && !component.getType().isEnum(),
                         type.getSimpleName() + "." + component.getName() + " must not be a label");
@@ -119,7 +178,24 @@ class AppearanceRecordsTest {
         assertEquals(List.of("r", "g", "b"), names(Flat.class));
         assertEquals(List.of("image"), names(Texture.class));
         assertEquals(List.of("fill", "alpha"), names(Appearance.class));
-        assertEquals(List.of("instance", "appearance"), names(Layer.class));
+    }
+
+    @Test
+    void aLayerHoldsItsTwoPartsAndThePairOfItsPoseAndNothingElse() {
+        var fields = Arrays.stream(Layer.class.getDeclaredFields())
+                .filter(field -> !Modifier.isStatic(field.getModifiers()))
+                .toList();
+
+        assertEquals(List.of("appearance", "instance", "poseCos", "poseSin"),
+                fields.stream().map(Field::getName).sorted().toList());
+        assertTrue(fields.stream().allMatch(field -> Modifier.isFinal(field.getModifiers())
+                && Modifier.isPrivate(field.getModifiers())), "every field is private and final");
+        assertTrue(Modifier.isFinal(Layer.class.getModifiers()));
+        // The pair is derived, so it is not part of the public surface.
+        assertEquals(List.of("appearance", "equals", "hashCode", "instance", "toString"),
+                Arrays.stream(Layer.class.getDeclaredMethods())
+                        .filter(method -> Modifier.isPublic(method.getModifiers()))
+                        .map(Method::getName).sorted().toList());
     }
 
     private List<String> names(Class<?> record) {

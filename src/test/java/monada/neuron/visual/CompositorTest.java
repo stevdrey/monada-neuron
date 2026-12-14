@@ -540,21 +540,15 @@ class CompositorTest {
     }
 
     @Test
-    void aRotatedLayerCostsAtMostTheScratchOfTheJdkTrigonometry() {
-        // StrictMath.sin and cos allocate 32 bytes each on JDK 27 unless the JIT removes them; rotation 0 skips both.
+    void theBudgetHoldsForRotatedLayers() {
+        // ADR 0054: the JDK's trigonometry scratch counts, so a render must not call it; each layer keeps its pair.
         List<Layer> rotated = new ArrayList<>();
         for (int k = 0; k < 256; k++) {
             double tx = -0.3 + 0.6 * ((k * 37) % 100) / 99;
             rotated.add(layer(duck, new Transform2D(tx, 0, 0.25, 1 + k / 256.0), k, PALETTE[k % 8], 1));
         }
-        int n = 64;
-        long outputArrays = outputArrayBytes(n);
 
-        long allocated = AllocationProbe.measure(40, () -> sink = compositor.render(rotated, n, n, ColorSpace.SRGB));
-
-        assertTrue(sink instanceof Result.Ok<?>, "the measured render must succeed");
-        assertTrue(allocated <= outputArrays + 1024 + 256 * 64,
-                "render allocated " + allocated + " bytes with 256 rotated layers");
+        assertWithinBudget(rotated);
     }
 
     private void assertWithinBudget(List<Layer> layers) {
