@@ -59,8 +59,8 @@ Issue #231 measured the alternatives ([report](../benchmarks/numerical-kernel.md
 - The DFT, synthesis, fitter and scalar resonance paths keep allocating their scratch. It dies young, and no measured
   budget is affected.
 - A pose pair costs 16 bytes in its layer. A layer whose rotation changes in every frame gains nothing.
-- "Once per render" in Section 4.4 is read as "at most once per render". If the owner reads it as "in every render", item 2
-  needs a text correction of the contract first.
+- "Once per render" in Section 4.4 means "at most once per render", as the owner confirmed, so a pair computed earlier may
+  be reused. Item 2 needs no change of the contract.
 - The numbers are from one AMD64 machine with HotSpot, and from the synthetic composition and the current instance
   renderer, not from the compositor. #150 has to confirm item 2 with its own V5 measurement.
 
