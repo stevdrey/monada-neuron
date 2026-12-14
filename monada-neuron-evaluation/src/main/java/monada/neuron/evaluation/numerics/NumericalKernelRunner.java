@@ -70,7 +70,7 @@ public final class NumericalKernelRunner {
     private void bits(String check, TrigArm arm, Outcome outcome) {
         row(check, arm, outcome.inputs(), outcome.mismatches(), outcome.maxUlps() + " ulp", outcome.example());
         failed |= arm.compatible() && outcome.mismatches() != 0;
-        failed |= !arm.compatible() && outcome.mismatches() == 0 && !check.equals("boundaries");
+        failed |= !arm.compatible() && outcome.mismatches() == 0;
     }
 
     /** Error against the exact value, and how often the correctly rounded result has other bits. */
@@ -123,6 +123,8 @@ public final class NumericalKernelRunner {
         long total = Arrays.stream(changed).sum();
         row(check, arm, (long) blocks * perBlock, total, Arrays.stream(pixels).max().orElse(0) + " px", "");
         failed |= arm.compatible() && total != 0;
+        // Random poses rarely put a pixel center on an edge, so only the lattice must notice one ULP.
+        failed |= arm == TrigArm.PERTURBED && lattice && total == 0;
     }
 
     /** The phase term {@code (1 + cos d) / 2} of scalar resonance. */
@@ -146,7 +148,7 @@ public final class NumericalKernelRunner {
             }
         }
         row("phase-scores", arm, samples, changed, worst, example);
-        failed |= arm.compatible() && changed != 0;
+        failed |= arm.compatible() ? changed != 0 : changed == 0;
     }
 
     private void row(Object... cells) {

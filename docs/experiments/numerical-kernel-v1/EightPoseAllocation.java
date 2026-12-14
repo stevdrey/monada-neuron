@@ -1,3 +1,4 @@
+import com.sun.management.ThreadMXBean;
 import java.lang.management.ManagementFactory;
 import java.util.List;
 import monada.neuron.visual.*;
@@ -58,7 +59,7 @@ class EightPoseAllocation {
             instances[i] = new ShapeInstance(geometry, new Transform2D(p[0], p[1], p[2], p[3]), i);
         }
         InstanceRasterizer rasterizer = new InstanceRasterizer();
-        var threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
+        var threads = (ThreadMXBean) ManagementFactory.getThreadMXBean();
         long bytes = 0;
         int rounds = 2000;
         for (int block = 0; block < 6; block++) {

@@ -48,7 +48,8 @@ public class TrigKernelBenchmark {
             angles = angles("POSE");
             double sum = 0;
             for (int i = 0; i < 2_000; i++) {
-                sum += strictPair() + strictSin() + strictCos() + portPair() + portSharedPair() + mathPair();
+                sum += strictPair() + strictSin() + strictCos() + zeroFastPair() + memoPair() + portPair()
+                        + portSharedPair() + mathPair();
             }
             if (Double.isNaN(sum)) {
                 throw new IllegalStateException("finite angles gave NaN");

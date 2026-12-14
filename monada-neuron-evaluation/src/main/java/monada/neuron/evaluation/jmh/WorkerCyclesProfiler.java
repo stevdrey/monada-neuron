@@ -5,9 +5,11 @@ import java.io.UncheckedIOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
+import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
+import java.lang.invoke.VarHandle;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -43,6 +45,11 @@ public final class WorkerCyclesProfiler implements InternalProfiler {
     private static final long INSTRUCTIONS = 1;
     /** {@code exclude_kernel | exclude_hv} of {@code perf_event_attr}. */
     private static final long USER_MODE_ONLY = (1L << 5) | (1L << 6);
+    /** {@code PERF_FORMAT_TOTAL_TIME_ENABLED | PERF_FORMAT_TOTAL_TIME_RUNNING}: a read gives count, enabled, running. */
+    private static final long WITH_TIMES = 1 | 2;
+    private static final long READ_SIZE = 3 * Long.BYTES;
+    private static final VarHandle ERRNO =
+            Linker.Option.captureStateLayout().varHandle(MemoryLayout.PathElement.groupElement("errno"));
 
     private final MethodHandle syscall;
     private final MethodHandle read;
@@ -61,7 +68,7 @@ public final class WorkerCyclesProfiler implements InternalProfiler {
         syscall = linker.downcallHandle(linker.defaultLookup().findOrThrow("syscall"),
                 FunctionDescriptor.of(ValueLayout.JAVA_LONG, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS,
                         ValueLayout.JAVA_LONG, ValueLayout.JAVA_LONG, ValueLayout.JAVA_LONG, ValueLayout.JAVA_LONG),
-                Linker.Option.firstVariadicArg(1));
+                Linker.Option.firstVariadicArg(1), Linker.Option.captureCallState("errno"));
         read = linker.downcallHandle(linker.defaultLookup().findOrThrow("read"), FunctionDescriptor.of(
                 ValueLayout.JAVA_LONG, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
     }
@@ -125,10 +132,12 @@ public final class WorkerCyclesProfiler implements InternalProfiler {
             MemorySegment attribute = arena.allocate(ATTRIBUTE_SIZE, 8);
             attribute.set(ValueLayout.JAVA_INT, 4, ATTRIBUTE_SIZE);
             attribute.set(ValueLayout.JAVA_LONG, 8, event);
+            attribute.set(ValueLayout.JAVA_LONG, 32, WITH_TIMES);
             attribute.set(ValueLayout.JAVA_LONG, 40, USER_MODE_ONLY);
-            long descriptor = (long) syscall.invokeExact(openNumber, attribute, (long) thread, -1L, -1L, 0L);
+            MemorySegment state = arena.allocate(Linker.Option.captureStateLayout());
+            long descriptor = (long) syscall.invokeExact(state, openNumber, attribute, (long) thread, -1L, -1L, 0L);
             if (descriptor < 0) {
-                throw new IllegalStateException("perf_event_open refused; check kernel.perf_event_paranoid");
+                throw new IllegalStateException(refusal((int) ERRNO.get(state, 0L)));
             }
             return (int) descriptor;
         } catch (RuntimeException | Error e) {
@@ -138,14 +147,27 @@ public final class WorkerCyclesProfiler implements InternalProfiler {
         }
     }
 
+    private String refusal(int errno) {
+        return "perf_event_open failed with errno " + errno + switch (errno) {
+            case 1, 13 -> ": no permission, check kernel.perf_event_paranoid";
+            case 2, 19, 95 -> ": this machine exposes no such hardware counter";
+            case 3 -> ": the thread ended before it could be counted";
+            default -> "";
+        };
+    }
+
     private long total(int counter) {
         long sum = 0;
         try (Arena arena = Arena.ofConfined()) {
-            MemorySegment value = arena.allocate(ValueLayout.JAVA_LONG);
+            MemorySegment value = arena.allocate(READ_SIZE, Long.BYTES);
             for (int[] counters : countersByThread.values()) {
-                long bytes = (long) read.invokeExact(counters[counter], value, (long) Long.BYTES);
-                if (bytes != Long.BYTES) {
+                long bytes = (long) read.invokeExact(counters[counter], value, READ_SIZE);
+                if (bytes != READ_SIZE) {
                     throw new IllegalStateException("short read of a counter");
+                }
+                if (value.get(ValueLayout.JAVA_LONG, 8) != value.get(ValueLayout.JAVA_LONG, 16)) {
+                    throw new IllegalStateException("a counter ran for part of the time: another user of the hardware "
+                            + "counters is active, and an estimate cannot compare variants");
                 }
                 sum += value.get(ValueLayout.JAVA_LONG, 0);
             }

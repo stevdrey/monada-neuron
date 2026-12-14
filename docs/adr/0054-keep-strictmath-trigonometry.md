@@ -15,8 +15,8 @@ contributor found that each `StrictMath.sin` or `cos` can allocate 32 bytes, whi
 
 Issue #231 measured the alternatives ([report](../benchmarks/numerical-kernel.md)):
 
-- An fdlibm port returns the same bits in every check on AMD64, allocates nothing, and halves the cost of an isolated
-  pair on full range angles.
+- An fdlibm port returns the same bits in every check on AMD64, allocates nothing for arguments up to `2^19 * pi/2`,
+  and halves the cost of an isolated pair on full range angles.
 - It removes bytes in several subsystems, but none of them has a budget those bytes break. End to end latency is
   `PENDING`, because a negative control failed.
 - The allocation depends on the JIT profile. Eight renders of a two square composite allocate 0 bytes of scratch in a

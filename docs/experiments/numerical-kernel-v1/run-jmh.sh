@@ -19,14 +19,15 @@ mkdir -p "$out"
 jars="$(find "${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2" \
   \( -name 'jmh-core-1.37.jar' -o -name 'jopt-simple-5.0.4.jar' -o -name 'commons-math3-3.6.1.jar' \) | paste -sd:)"
 
+# -foe: without it a failed benchmark is only logged, and its row is missing from the results.
 jmh() { # <tree> <result name> <jmh arguments...>
   local tree="$1" name="$2"
   shift 2
   local classes="$tree/monada-neuron-evaluation/build/classes/java/main:$tree/monada-neuron-evaluation/build/resources/main:$tree/build/classes/java/main"
-  # The variants are copies of HEAD: the profiler, and nothing else they use, comes from this checkout.
+  # The variants are copies of an older revision: only the profiler comes from this checkout.
   classes="$classes:$root/monada-neuron-evaluation/build/classes/java/main"
   "$java" --add-modules jdk.incubator.vector --enable-native-access=ALL-UNNAMED -cp "$classes:$jars" org.openjdk.jmh.Main \
-    -bm avgt -t 1 -rf json -rff "$out/$name.json" "$@" > "$out/$name.log" 2>&1
+    -foe true -bm avgt -t 1 -rf json -rff "$out/$name.json" "$@" > "$out/$name.log" 2>&1
 }
 
 # Benchmarks of the repository as they are, one case per line.

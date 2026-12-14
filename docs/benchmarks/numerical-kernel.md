@@ -217,6 +217,9 @@ Adoption would also need the notice in the distributed artifact. This is an engi
    gives the same bits on 16,777,218 doubles around ±pi/2, the only place where the guard acts.
 3. `EightPoseAllocation` was added after the protocol.
 4. The CPU shares come from the first run. They are ratios within one recording, so the clock does not affect them.
+5. The performance numbers predate the review fixes to the harness. In them the `SMALL_POLLUTED` setup did not call the
+   `ZERO_FAST` and `MEMO` loops, only the JDK code they share with `STRICT`, and the profiler did not yet check that its
+   counters ran all the time.
 
 ## Limits
 
@@ -248,7 +251,8 @@ java -cp /tmp/kernel/base/build/classes/java/main $dir/EightPoseAllocation.java 
 ```
 
 The bit comparison writes `numerical-kernel.tsv` and fails when a compatible candidate differs. The variant copies come
-from `HEAD` and are disposable. Results are not committed, as the repository asks.
+from `4157185f` unless `make-variant.sh` is given another revision, and are disposable. Results are not committed, as
+the repository asks.
 
 ## Claim evidence: exact trigonometry without allocation
 
