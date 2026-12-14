@@ -435,3 +435,11 @@ tasks.register<JavaExec>("runWaveletEvaluation") {
     mainClass.set("monada.neuron.evaluation.spectral.WaveletRunner")
     args("--output-dir", layout.buildDirectory.dir("visual-haar2d").get().asFile.absolutePath)
 }
+
+tasks.register<JavaExec>("runNumericalKernelEvaluation") {
+    group = "benchmark"
+    description = "Compares sine and cosine candidates with StrictMath bit for bit and with an exact oracle (Issue #231)"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("monada.neuron.evaluation.numerics.NumericalKernelRunner")
+    args("--output-dir", layout.buildDirectory.dir("numerical-kernel").get().asFile.absolutePath)
+}
