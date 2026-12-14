@@ -104,7 +104,7 @@ public final class NumericalKernelRunner {
             SyntheticComposition reference = new SyntheticComposition(TrigArm.STRICT, 1, 1, 0, 32, false);
             SyntheticComposition candidate = new SyntheticComposition(arm, 1, 1, 0, 32, false);
             for (int i = 0; i < perBlock; i++) {
-                SyntheticComposition.Kind kind = SyntheticComposition.Kind.values()[i & 3];
+                SyntheticPainter.Kind kind = SyntheticPainter.Kind.values()[i & 3];
                 double tx = lattice ? random.nextInt(-16, 17) / 64.0 : random.nextDouble(-0.25, 0.25);
                 double ty = lattice ? random.nextInt(-16, 17) / 64.0 : random.nextDouble(-0.25, 0.25);
                 double scale = lattice ? random.nextInt(4, 33) / 32.0 : random.nextDouble(0.125, 1);

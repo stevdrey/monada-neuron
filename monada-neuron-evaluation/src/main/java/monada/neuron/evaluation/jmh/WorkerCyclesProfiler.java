@@ -57,6 +57,8 @@ public final class WorkerCyclesProfiler implements InternalProfiler {
     private final Map<Integer, int[]> countersByThread = new HashMap<>();
     private long cyclesBefore;
     private long instructionsBefore;
+    private long enabledTime;
+    private long runningTime;
 
     public WorkerCyclesProfiler() throws ProfilerException {
         openNumber = switch (System.getProperty("os.name") + "/" + System.getProperty("os.arch")) {
@@ -101,7 +103,9 @@ public final class WorkerCyclesProfiler implements InternalProfiler {
         }
         return List.of(
                 new ScalarResult("worker.cycles", cycles / operations, "cycles/op", AggregationPolicy.AVG),
-                new ScalarResult("worker.instructions", instructions / operations, "insns/op", AggregationPolicy.AVG));
+                new ScalarResult("worker.instructions", instructions / operations, "insns/op", AggregationPolicy.AVG),
+                new ScalarResult("worker.coverage", (double) runningTime / enabledTime, "ratio", AggregationPolicy.MIN),
+                new ScalarResult("worker.threads", countersByThread.size(), "threads", AggregationPolicy.MAX));
     }
 
     /** JMH names its threads after the benchmark class; HotSpot shortens that to {@code monada...rker-1}. */
@@ -156,8 +160,19 @@ public final class WorkerCyclesProfiler implements InternalProfiler {
         };
     }
 
+    /** The count, when its counter ran for all the time it was enabled. An estimate cannot compare variants. */
+    static long complete(long count, long enabled, long running) {
+        if (running != enabled) {
+            throw new IllegalStateException("a counter ran for " + running + " of " + enabled
+                    + " ns: another user of the hardware counters is active");
+        }
+        return count;
+    }
+
     private long total(int counter) {
         long sum = 0;
+        enabledTime = 0;
+        runningTime = 0;
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment value = arena.allocate(READ_SIZE, Long.BYTES);
             for (int[] counters : countersByThread.values()) {
@@ -165,11 +180,11 @@ public final class WorkerCyclesProfiler implements InternalProfiler {
                 if (bytes != READ_SIZE) {
                     throw new IllegalStateException("short read of a counter");
                 }
-                if (value.get(ValueLayout.JAVA_LONG, 8) != value.get(ValueLayout.JAVA_LONG, 16)) {
-                    throw new IllegalStateException("a counter ran for part of the time: another user of the hardware "
-                            + "counters is active, and an estimate cannot compare variants");
-                }
-                sum += value.get(ValueLayout.JAVA_LONG, 0);
+                long enabled = value.get(ValueLayout.JAVA_LONG, 8);
+                long running = value.get(ValueLayout.JAVA_LONG, 16);
+                sum += complete(value.get(ValueLayout.JAVA_LONG, 0), enabled, running);
+                enabledTime += enabled;
+                runningTime += running;
             }
         } catch (RuntimeException | Error e) {
             throw e;
