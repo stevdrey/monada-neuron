@@ -17,10 +17,12 @@ Issue #231 measured the alternatives ([report](../benchmarks/numerical-kernel.md
 - An fdlibm port returns the same bits in every check on AMD64, allocates nothing for arguments up to `2^19 * pi/2`,
   and halves the cost of an isolated pair on full range angles.
 - It removes bytes in several subsystems, but none of them has a budget those bytes break. End to end latency is
-  `PENDING`, because a negative control failed.
+  `PENDING`, because a negative control failed. A later replay did not show that drift again, but its protocol did not
+  allow it to decide.
 - The allocation depends on the JIT profile. Eight renders of a two square composite allocate 0 bytes of scratch in a
   clean process and 2,944 after the fitter has run.
-- Keeping the pair of a rotation with its immutable owner removes the repeated scratch with no new kernel.
+- Keeping the pair of a rotation with its immutable owner removes the repeated scratch with no new kernel. In a model with
+  a baseline that keeps nothing, renders of 8 and 256 unchanged layers allocate 92% and 90% less beyond their planes.
 - `Math` changes 6.5% of the pairs and breaks two golden tests.
 
 ## Decision
@@ -58,7 +60,11 @@ Issue #231 measured the alternatives ([report](../benchmarks/numerical-kernel.md
 - No result bit, contract, golden value or public type changes.
 - The DFT, synthesis, fitter and scalar resonance paths keep allocating their scratch. It dies young, and no measured
   budget is affected.
-- A pose pair costs 16 bytes in its layer. A layer whose rotation changes in every frame gains nothing.
+- A pose pair costs 16 bytes in its layer, and a compiled geometry 32 bytes in the model of the report. 256 layers over
+  four shared geometries keep 16,608 bytes instead of 12,384.
+- **Item 2 pays only for layers that are rendered again with the same pose.** For one layer, or a few layers rendered
+  once, the whole lifecycle allocates slightly more. When every pose changes, only sharing the geometry saves bytes.
+  Rebuilding a geometry because its pose changed costs more than preparing nothing. No change in cycles was shown.
 - "Once per render" in Section 4.4 means "at most once per render", as the owner confirmed, so a pair computed earlier may
   be reused. Item 2 needs no change of the contract.
 - The numbers are from one AMD64 machine with HotSpot, and from the synthetic composition and the current instance

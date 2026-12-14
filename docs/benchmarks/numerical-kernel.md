@@ -4,25 +4,33 @@ Protocol: [numerical-kernel-v1.md](../experiments/numerical-kernel-v1.md), fixed
 [amendment 1](../experiments/numerical-kernel-v1-amendment.md), fixed before the second. Decision:
 [ADR 0054](../adr/0054-keep-strictmath-trigonometry.md). No production code changed.
 
+The review of the harness led to a [replay](#replay-with-the-corrected-harness) under
+[amendment 2](../experiments/numerical-kernel-v1-amendment-2.md). **Run 2** below means the earlier performance run. Its
+numbers are kept as they were published; where both exist, the replay is the evidence.
+
 ## Summary
 
 - **The allocation is real and is not always there.** `StrictMath.sin` and `StrictMath.cos` allocate 32 bytes each
   (64 per pair) once the JIT has seen an angle past pi/4. Before that C2 removes it. The same render can therefore
   allocate 0 or 2,944 bytes of scratch depending on what ran earlier in the process.
 - **An exact kernel without allocation exists.** A port of the Netlib fdlibm source returned the bits of `StrictMath`
-  in every comparison and costs half the cycles per pair on full range angles (32 against 65).
+  in every comparison and costs half the cycles per pair on full range angles (33.1 against 66.1 in the replay).
 - **It is not worth adopting now.** It removes 36% to 100% of the bytes of the fitter, the 1D DFT, spectral and
-  scalar resonance, and wave synthesis, but no budget of those paths asks for it, and the end to end latency verdict is **`PENDING`**: a
-  negative control failed. It also cannot be shared with `monada.neuron.visual` without breaking a tested boundary.
+  scalar resonance, and wave synthesis, but no budget of those paths asks for it, and the end to end latency verdict is
+  **`PENDING`**: a negative control failed in run 2, and the replay was not allowed to decide it. It also cannot be shared with `monada.neuron.visual` without breaking a tested boundary.
 - **For the compositor of #150 no new kernel is needed.** Evaluating each rotation once and keeping the pair with its
-  immutable owner removes the repeated scratch with `StrictMath` itself.
+  immutable owner removes the repeated scratch with `StrictMath` itself. This holds for layers rendered more than once
+  without a new pose, and costs 16 bytes for each layer and 32 for each geometry. It does not pay for a single render of
+  a few layers.
 - **`Math` is rejected.** It changes 6.5% of the pairs by one ULP and breaks two golden tests.
-- **Missing:** native ARM64, and any JIT other than HotSpot C1 and C2.
+- **Missing:** native ARM64, which is a condition for ever adopting the port, and any JIT other than HotSpot C1 and C2.
+
+Run 2, with pooled intervals:
 
 | Candidate | Same bits | Cycles per pair, full range | Bytes per pair | Verdict |
 | --- | --- | ---: | ---: | --- |
 | `STRICT` | reference | 65.0 ±2.1 | 64 | keep |
-| `PREPARED` | yes, same calls | 0 after preparation | 0 after preparation | **local adoption**, for #150 |
+| `PREPARED` | yes, same calls | 0 after preparation | 0 after preparation | **local adoption**, for #150, narrowed to layers rendered again |
 | `PORT` | yes | **32.1 ±0.3** | **0** | **further research**, with triggers |
 | `PORT_SHARED` | yes | 35.7 ±0.2 | 0 | rejected: behind `PORT` on every distribution |
 | `PREPARED_PORT` | yes | as `PREPARED` | 0 | rejected: adds a kernel to save only the first evaluation |
@@ -112,7 +120,93 @@ geometry once per render, or keeping its pairs, removes the part that grows with
 
 This check was added after the protocol, because the review of #150 raised the question.
 
+## Replay with the corrected harness
+
+One run of `replay.py` at `b0244cbe`, as amendment 2 fixed it: 570 fresh JVMs, five for each row, all 570 expected
+results present and none else. Every iteration counted one thread, and its counters ran for 100% of the time. The run took
+63 minutes on a desktop in use: the one minute load, sampled every 20 s, had a median of 3.2 and a maximum of 9.0 on 16
+CPUs, with builds of another project in between. The change is paired by round, with a 99.9% interval over five forks.
+
+### Kernel
+
+| Angles | Kernel | Cycles per pair in each fork | Change by fork | Pooled change | Bytes |
+| --- | --- | --- | ---: | ---: | ---: |
+| below pi/4, clean | `STRICT` | 16.7, 15.7, 15.8, 15.8, 15.9 | reference | reference | 0 |
+| | `PORT` | 16.3, 15.8, 15.8, 16.0, 15.7 | -0.2% ±6.1%, not shown | -0.2% | 0 |
+| | `PORT_SHARED` | 23.6, 21.5, 21.6, 21.6, 21.6 | **+37.9% ±8.3%** | +37.9% | 0 |
+| the same after large ones | `STRICT` | 37.8, 38.6, 38.3, 42.1, 38.6 | reference | reference | 64 |
+| | `PORT` | 30.6, 28.9, 28.6, 29.2, 27.9 | **-25.6% ±16.4%** | -25.8% | 0 |
+| | `PORT_SHARED` | 35.8, 33.3, 33.6, 36.7, 33.4 | -11.5% ±13.4%, not shown | -11.6% | 0 |
+| full range | `STRICT` | 66.9, 65.4, 67.1, 66.3, 64.9 | reference | reference | 64 |
+| | `PORT` | 33.1, 33.1, 32.7, 32.7, 33.9 | **-49.9% ±5.3%** | -49.9% | 0 |
+| | `PORT_SHARED` | 35.9, 35.1, 35.3, 35.1, 35.7 | **-46.4% ±3.5%** | -46.5% | 0 |
+
+The loop alone takes 2.96 cycles. The halving on full range angles holds. The two analyses disagree on `PORT_SHARED` after
+large angles: the pooled intervals called it faster.
+
+### Where the rotation pair lives
+
+In run 2 every arm kept the same layer record, so the baseline already paid for fields it did not read, and each layer
+kept the pair of its square although a geometry could share it. `RotationLifecycle` compares real alternatives with the
+same poses and pixels. Layers use up to four geometries, two of which have a turned square. All variants paint the same bits.
+
+| | `PLAIN` | `PREPARED_POSE` | `PREPARED_SHARED` | `PREPARED_OWN`, control |
+| --- | ---: | ---: | ---: | ---: |
+| Kept for a layer | nothing | pose pair | pose pair, shared compiled geometry | pose pair, own compiled geometry |
+| **Retained bytes**, 1 layer | 72 | 88 | 120 | 120 |
+| 8 layers | 480 | 608 | 736 | 864 |
+| 256 layers | 12,384 | 16,480 | 16,608 | 24,672 |
+| **Construction**, 8 layers, bytes | 432 | 1,104 | 1,392 | 1,616 |
+| 256 layers, bytes | 13,361 | 33,845 | 34,133 | 50,231 |
+| 8 layers, cycles | 232 | 727 | 893 | 916 |
+| **One render beyond its planes**, 8 layers, bytes | 865 | 95 | 68 | 80 |
+| 256 layers, bytes | 26,973 | 10,622 | 2,743 | 2,597 |
+
+Retained bytes are the heap size of one instance of each record in this JVM times the distinct objects, without the
+array of layers. A render row is the measured allocation less 131,168 bytes for four planes and the array that holds them;
+the rest includes a 32 byte scratch pair of the model and what JMH itself allocates, which weighs more on slow operations.
+
+Whole lifecycles at 64x64 with `STRICT`, in bytes against `PLAIN`:
+
+| Layers, renders, poses changed | `PLAIN` | `PREPARED_POSE` | `PREPARED_SHARED` | `PREPARED_OWN`, control | `PLAIN` with `PORT` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1, 1, 0% | 131,249 | +17 | **+63** | +66 | +1 |
+| 1, 100, 0% | 13,118,449 | +212 | +406 | +136 | -5 |
+| 1, 100, 100% | 13,129,795 | +1,660 | **+1,665** | +4,826 | -6,227 |
+| 8, 1, 0% | 132,464 | +130 | **+168** | +400 | -772 |
+| 8, 100, 0% | 13,200,597 | -49,028 | -74,652 | -74,269 | -75,721 |
+| 8, 100, 100% | 13,238,342 | +13,094 | -13,000 | +37,902 | -76,261 |
+| 256, 1, 0% | 171,010 | +4,129 | -3,718 | +12,943 | -24,283 |
+| 256, 10, 0% | 1,592,482 | -143,953 | -228,102 | -212,154 | -246,817 |
+| 256, 10, 100% | 1,700,075 | +39,477 | -40,705 | +123,164 | -248,267 |
+
+- **The criterion holds for 8 and 256 layers.** A render of unchanged layers allocates 92% and 90% less beyond its planes
+  with `PREPARED_SHARED`. With one layer there is nothing to remove: it has no square, and the JIT had removed the scratch of
+  its one angle.
+- **It is narrowed.** The whole lifecycle allocates more with one layer, and with eight layers rendered once. Keeping only
+  the pose pair costs memory when every pose changes; what saves there is the shared geometry.
+- **Sharing is what matters.** The control that rebuilds the geometry with each pose allocates more than `PLAIN` whenever
+  poses change, and keeps 8 KiB more for 256 layers.
+- **Cycles: no lifecycle or render differs from `PLAIN` by fork.** The intervals reach from ±1% to ±49%, so this is "not
+  shown" and not "equal". Preparing eight layers costs 661 cycles more, about 0.2% of one render.
+
+### End to end controls
+
+| Case | Change of the `PORT` copy by fork | Run 2 |
+| --- | ---: | ---: |
+| Haar synthesis, 64 | +0.3% ±5.7% | **+19.3%** |
+| Haar synthesis, 1024 | +1.0% ±10.5% | +0.4% |
+| Haar 2D, 32x32 and 64x64 | -0.5% ±2.7%, -0.4% ±2.0% | +0.2%, +0.1% |
+| DFT synthesis, 64 | -22.2% ±11.3% | -21.8% |
+| DFT synthesis, 1024 | -11.8% ±23.4%, not shown | -14.2% |
+
+The drift of 19.3% did not come back, and its cause is still unknown. **The end to end latency verdict stays `PENDING`**,
+because amendment 1 does not let another run decide it, and no latency is claimed from this table.
+
 ## Synthetic composition
+
+Run 2. `STRICT` here keeps the prepared fields without using them, so this table says nothing about retained memory; see
+[the replay](#where-the-rotation-pair-lives).
 
 *Not the compositor of #150.* Whole lifecycles, preparation included, against `STRICT` at 64x64 or 32x32.
 
@@ -143,8 +237,9 @@ changes nothing are run to run noise and are shown as 0.
 
 ## Project wide impact
 
-Untouched core against copies with the kernel replaced. CPU share is the share of JFR samples inside sin or cos, an
-upper limit on what any kernel could save.
+Run 2. Untouched core against copies with the kernel replaced. CPU share is the share of JFR samples inside sin or cos, an
+estimate of what a kernel could save: sampling error, inlining and other code around the call all move it. The sample
+counts were not published and the recordings were not kept.
 
 | Subsystem | Case | CPU share | Bytes, untouched | `PORT` | Cycles, `PORT` (exploratory) | Cycles, `MATH` (exploratory) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -171,15 +266,19 @@ sin or cos, yet the `PORT` copy needs 19.3% more cycles, in all four forks. Its 
 not, since the DFT path of the same class calls another kernel. The compiler evidently produces other code for the
 unchanged loop (+4.5% instructions); the exact cause was not established. A change of this size without any change in the
 work means that the cycle columns cannot support a claim. Two more signs say the same: wave synthesis at 1024 gains 14%
-where the sampled CPU share is 4.3%, and at 64 the gains of `PORT` and `MATH` do not follow their kernel cost.
+where the sampled CPU share is 4.3%, which is a warning and not a proof, and at 64 the gains of `PORT` and `MATH` do not follow their kernel cost.
 
 What does hold:
 
 - **Bytes.** The scratch disappears wherever it was. In the fitter the percentage also depends on what else C2 removes:
   forks of one case differ by up to a factor of five (101,405 and 530,436 bytes for the 32 triangle), so read it as a
   range.
-- **A ceiling.** The fitter, instance render, DFT 2D and vector resonance spend under 1% of their time in sin and cos.
-  No kernel can make them measurably faster.
+- **Little to gain in four paths.** The fitter, instance render, DFT 2D and vector resonance show under 1% of their
+  samples in sin and cos, so a faster kernel is unlikely to change their time measurably.
+- **Less garbage is not a measured throughput gain.** Cycles leave out the collector. Heap pressure, pauses and collector
+  CPU were not measured.
+- **The cognitive cycle here is the no op one.** It is a baseline and says nothing about a cycle that decomposes,
+  synthesizes and resonates waves.
 - **Kernel speed does not carry over.** Scalar resonance spends half its samples in cosine, the port halves the cost of
   a cosine in isolation, and the batch moves by 1.4%.
 
@@ -195,7 +294,7 @@ within 0.2%. Allocation agreed between the runs except for the fork dependent fi
 | Candidate | Why it was deferred |
 | --- | --- |
 | RLIBM, CORE-MATH and other correctly rounded kernels | Cannot return the bits of `StrictMath`: 3.35% of its results are not correctly rounded. They need a new numerical contract and new golden data, and they are the sensible choice if one is ever written |
-| CORDIC, fixed point | Other results by construction; slower than a polynomial where a double precision multiplier exists |
+| CORDIC, fixed point | Other results by construction, so they need another numerical contract. Their speed was not measured here; they stay open as independent research |
 | Adaptive precision | Is a route to correct rounding, so the first row applies |
 | SIMD | The Vector API is still an incubator module; its own sin and cos promise no reproducible bits, and an fdlibm port over lanes needs a batch caller, which only the twiddle tables offer |
 | SLEEF | A native vector library with its own error bounds, not the bits of fdlibm; it also needs a native dependency, which the issue excludes |
@@ -217,17 +316,23 @@ Adoption would also need the notice in the distributed artifact. This is an engi
    gives the same bits on 16,777,218 doubles around ±pi/2, the only place where the guard acts.
 3. `EightPoseAllocation` was added after the protocol.
 4. The CPU shares come from the first run. They are ratios within one recording, so the clock does not affect them.
-5. The performance numbers predate the review fixes to the harness. In them the `SMALL_POLLUTED` setup did not call the
+5. The numbers of run 2 predate the review fixes to the harness. In them the `SMALL_POLLUTED` setup did not call the
    `ZERO_FAST` and `MEMO` loops, only the JDK code they share with `STRICT`, and the profiler did not yet check that its
    counters ran all the time.
+6. Amendment 2: the replay, its fairer lifecycles and the analysis by fork. No threshold changed.
+7. **The intervals of run 2 pool the iterations of two to four JVMs as if they were independent**, so they can be too
+   narrow. Its raw files were not kept, so they cannot be analysed by fork. Nothing in run 2 that the replay did not
+   measure again should be read as a significant difference in cycles.
 
 ## Limits
 
 - **One machine, AMD64.** The contributor's measurement in #150 shows the allocation on macOS AArch64 too, but the bits
   and cycles of the port were not checked there. `TrigVerificationTest` carries a digest of about 550,000 results that
   an ARM64 run replays. Determinism across platforms is not claimed.
-- HotSpot only, default G1, one thread. Cycles leave out garbage collection, so the gain of allocating less under memory
-  pressure was not measured.
+- HotSpot only, default G1, one thread. Temurin and Zulu are two distributions of one compiler, so the inlining and escape
+  analysis results say nothing about OpenJ9 or GraalVM. Cycles leave out garbage collection, so the gain of allocating
+  less under memory pressure was not measured.
+- Five forks for each row of the replay, always in the same order within a round, on a machine with other work.
 - The compositor of #150 is not on this revision. The reserved visual test split was not read.
 
 ## Reproduce
@@ -250,6 +355,15 @@ java $dir/TrigShare.java /tmp/kernel/hotspots/jfr   # TSV
 java -cp /tmp/kernel/base/build/classes/java/main $dir/EightPoseAllocation.java fit
 ```
 
+The replay needs the `base` and `port` copies, and a checkout without changes:
+
+```bash
+$dir/check-harness.sh                                       # negative controls
+$dir/replay.py /tmp/kernel/replay /tmp/kernel               # about an hour; the directory must be new
+$dir/summarize.py /tmp/kernel/replay                        # TSV, or the reason why the run is rejected
+java -cp monada-neuron-evaluation/build/classes/java/main monada.neuron.evaluation.numerics.RotationFootprint
+```
+
 The bit comparison writes `numerical-kernel.tsv` and fails when a compatible candidate differs. The variant copies come
 from `4157185f` unless `make-variant.sh` is given another revision, and are disposable. Results are not committed, as
 the repository asks.
@@ -259,17 +373,17 @@ the repository asks.
 | Field | Value |
 | :--- | :--- |
 | Claim | The fdlibm port returns the bits of `StrictMath.sin` and `StrictMath.cos`, allocates nothing up to `2^19 * pi/2`, and lowers project latency |
-| Source | Issue #231; protocol v1, SHA-256 `76a37c95d474628d104721d46cd8f250978f7dea9426be5015f0402be3920d32`; amendment 1, SHA-256 `61d10799cd0405ed51ac83afe6002bf790923845a8b2aa2bbf755c770cee0085` |
+| Source | Issue #231; protocol v1, SHA-256 `76a37c95d474628d104721d46cd8f250978f7dea9426be5015f0402be3920d32`; amendment 1, SHA-256 `61d10799cd0405ed51ac83afe6002bf790923845a8b2aa2bbf755c770cee0085`; amendment 2, SHA-256 `db419dec581469f1b1dc3233928b7b4c7ccd023001113581ea778945345afe1c` |
 | Target metric and decision | Differing bits; bytes and cycles per operation; whether production replaces `StrictMath` |
 | Baseline | `StrictMath` at `4157185f`, default flags |
 | Variant | `FdlibmTrig` in this change; for end to end, a copy of `4157185f` with the 35 lines that call sin or cos redirected |
 | Workload | The tables above; synthetic inputs, seeds in code. Not reached: the compositor of #150, production hosts, the reserved test split |
 | Commands | [Reproduce](#reproduce) |
-| Environment | Fedora, Linux 7.3.8 x86_64; AMD Ryzen 7 7730U, 16 logical CPUs, avx2, fma; 30.7 GiB; Temurin 27.0.1.1+4 and, for the JIT table, Zulu 27.0.0+35; profile `balanced`; desktop in use. Load average 1.50 before and 1.59 after run 2 |
-| Method | JMH 1.37, average time, 5 warm up and 5 measurement iterations, 1 s end to end and 0.5 s otherwise; 2 forks (composition: 1 fork in each of 2 rounds); end to end in 2 interleaved rounds; `-prof gc`, `WorkerCyclesProfiler`; 99.9% Student intervals |
+| Environment | Fedora, Linux 7.3.8 x86_64; AMD Ryzen 7 7730U, 16 logical CPUs, avx2, fma; 30.7 GiB; Temurin 27.0.1.1+4 and, for the JIT table, Zulu 27.0.0+35; profile `balanced`; desktop in use. Load average 1.50 before and 1.59 after run 2; median 3.2 during the replay |
+| Method | Replay: five rounds of one fresh JVM for each variant, 99.9% Student interval over the paired fork changes. Run 2: JMH 1.37, average time, 5 warm up and 5 measurement iterations, 1 s end to end and 0.5 s otherwise; 2 forks (composition: 1 fork in each of 2 rounds); end to end in 2 interleaved rounds; `-prof gc`, `WorkerCyclesProfiler`; 99.9% Student intervals |
 | Semantic check | Raw bits against `StrictMath`, tolerance zero; `TrigVerificationTest`, `runNumericalKernelEvaluation`, whole suite on the copies |
 | Work performed | JMH consumes every result; compositions compare a pixel checksum with `STRICT` before measuring; instructions per operation |
-| Bound check | Wave synthesis at 1024 gains more than its sampled CPU share allows: outside the bound, so not claimed |
+| Bound check | Wave synthesis at 1024 gains more than its sampled CPU share suggests. The share is an estimate, so this is a warning; the failed Haar control is why no latency is claimed |
 | Limiter | Allocation: the reduction is not inlined, confirmed with `FreqInlineSize=1000`. Latency: not established |
 | Share of end to end | 0% to 55% of CPU samples, by case |
 | Limits | [Limits](#limits) |
@@ -280,9 +394,9 @@ the repository asks.
 | :--- | ---: | ---: | ---: | ---: | :--- |
 | Differing arguments, uniform in `[-pi, pi)` | 2^31 | reference | 0 | none allowed | same bits |
 | Bytes per pair, full range | 4,096 angles | 64 | 0 | all (lower is better) | better |
-| Cycles per pair, full range | 4,096 angles | 64.95 ± 2.09 | 32.15 ± 0.30 | 2.02 (baseline/variant) | better |
-| Cycles per pair, below pi/4 | 4,096 angles | 15.80 ± 0.10 | 15.80 ± 0.12 | 1.00 (baseline/variant) | no measurable difference |
-| Cycles, end to end | table above | table above | table above | not stated | inconclusive: control failed |
+| Cycles per pair, full range, replay | 4,096 angles | 66.1 | 33.1 | -49.9% ± 5.3% (lower is better) | better |
+| Cycles per pair, below pi/4, replay | 4,096 angles | 15.9 | 15.9 | -0.2% ± 6.1% (lower is better) | no difference shown |
+| Cycles, end to end | table above | table above | table above | not stated | inconclusive: control failed in run 2 |
 
 ### Verdict
 
@@ -290,5 +404,5 @@ the repository asks.
 - Invalid-claim rules that fired: IC6, for the latency part of the claim, which is dropped
 - Statement to ship: "On AMD64 with HotSpot 27 the fdlibm port returned the bits of `StrictMath` in every check, allocates
   nothing for arguments up to `2^19 * pi/2`, and halves the cycles of an isolated pair on full range angles."
-- Pending fields and what would resolve them: end to end latency (a quiet machine with a fixed clock, and a comparison
-  whose Haar synthesis control passes); ARM64 (replay the tests and the kernel benchmark on native hardware).
+- Pending fields and what would resolve them: end to end latency (a new protocol fixed in advance, on a quiet machine,
+  whose controls pass); ARM64 (replay the tests and the kernel benchmark on native hardware).
