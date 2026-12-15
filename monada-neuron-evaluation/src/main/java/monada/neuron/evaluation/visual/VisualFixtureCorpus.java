@@ -23,6 +23,9 @@ import java.util.Objects;
 public final class VisualFixtureCorpus {
 
     static final String MANIFEST_RESOURCE = "/visual-fixtures-v1/manifest-v1.tsv";
+    /** Where the manifest lives in a checkout, for a message that tells a reader which file to restore. */
+    private static final String MANIFEST_PATH =
+            "monada-neuron-evaluation/src/main/resources" + MANIFEST_RESOURCE;
 
     private final VisualFixtureManifest manifest;
     private final FixtureCatalogue catalogue = new FixtureCatalogue();
@@ -41,13 +44,18 @@ public final class VisualFixtureCorpus {
      */
     public static VisualFixtureCorpus open() {
         try (InputStream in = VisualFixtureCorpus.class.getResourceAsStream(MANIFEST_RESOURCE)) {
-            if (in == null) {
-                throw new IllegalStateException("missing resource " + MANIFEST_RESOURCE);
-            }
-            return over(manifestOf(new String(in.readAllBytes(), StandardCharsets.UTF_8)));
+            return read(in);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /** The corpus over the bytes of a manifest file, or a failure that names the resource when {@code in} is null. */
+    static VisualFixtureCorpus read(InputStream in) throws IOException {
+        if (in == null) {
+            throw new IllegalStateException("missing resource " + MANIFEST_RESOURCE);
+        }
+        return over(manifestOf(new String(in.readAllBytes(), StandardCharsets.UTF_8)));
     }
 
     /** The manifest held by the whole text of a manifest file, which must use LF line ends (contract Section 8.3). */
@@ -56,9 +64,15 @@ public final class VisualFixtureCorpus {
         int carriageReturn = text.indexOf('\r');
         if (carriageReturn >= 0) {
             long line = 1 + text.substring(0, carriageReturn).chars().filter(c -> c == '\n').count();
-            throw new IllegalStateException("manifest line " + line + ": found a carriage return; the manifest must"
-                    + " use LF line ends, not CRLF (a checkout with core.autocrlf=true converts them unless"
-                    + " .gitattributes pins eol=lf)");
+            // core.autocrlf only ever writes the pair, so a carriage return on its own is damage and not a checkout.
+            boolean crlf = carriageReturn + 1 < text.length() && text.charAt(carriageReturn + 1) == '\n';
+            // Git does not rewrite a file whose content is unchanged, so a checkout made before the pin keeps CRLF.
+            throw new IllegalStateException("manifest line " + line + (crlf
+                    ? ": found a carriage return; the manifest must use LF line ends, not CRLF. .gitattributes pins"
+                            + " eol=lf, but git keeps a file that was checked out with core.autocrlf=true before the"
+                            + " pin: delete " + MANIFEST_PATH + " and run git checkout -- on that path"
+                    : ": found a carriage return with no LF after it; the row is damaged (the manifest holds no"
+                            + " carriage return)"));
         }
         if (!text.endsWith("\n")) {
             throw new IllegalStateException("manifest: the last line must end in LF");

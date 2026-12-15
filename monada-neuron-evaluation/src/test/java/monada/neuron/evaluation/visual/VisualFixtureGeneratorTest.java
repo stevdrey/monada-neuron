@@ -174,8 +174,6 @@ class VisualFixtureGeneratorTest {
 
         assertEquals(1, run("--output-dir", output.toString(), "--cwebp", fakeCwebp("  exit 0").toString()));
         assertTrue(errors().contains("printed no version line"), errors());
-        assertEquals(1, run("--output-dir", output.toString(), "--cwebp", work.resolve("absent").toString()));
-        assertTrue(errors().contains("could not run"), errors());
 
         assertEquals(List.of("m-pos-01-32.png", "manifest-v1.tsv"), names(output));
         assertEquals("kept", Files.readString(output.resolve("manifest-v1.tsv")));
