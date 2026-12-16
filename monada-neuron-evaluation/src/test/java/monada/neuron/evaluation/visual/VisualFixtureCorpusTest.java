@@ -2,6 +2,10 @@ package monada.neuron.evaluation.visual;
 
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -157,5 +161,101 @@ class VisualFixtureCorpusTest {
     @Test
     void aLoadMustNameItsSplit() {
         assertThrows(NullPointerException.class, () -> corpus.load(null));
+    }
+
+    private static final String CRLF_DEFECT = ": found a carriage return; the manifest must use LF line ends, not CRLF."
+            + " .gitattributes pins eol=lf, but git keeps a file that was checked out with core.autocrlf=true before"
+            + " the pin: delete monada-neuron-evaluation/src/main/resources/visual-fixtures-v1/manifest-v1.tsv and"
+            + " run git checkout -- on that path";
+
+    /** The text of the committed manifest file itself, not a text rebuilt from the parsed manifest. */
+    private String committedText() throws IOException {
+        try (InputStream in = VisualFixtureCorpus.class.getResourceAsStream(VisualFixtureCorpus.MANIFEST_RESOURCE)) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
+    private InputStream bytes(String text) {
+        return new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void theCommittedManifestTextReadsBackToTheCommittedManifest() throws IOException {
+        String text = committedText();
+
+        assertEquals(String.join("\n", corpus.manifest().lines()) + "\n", text);
+        assertEquals(corpus.manifest(), VisualFixtureCorpus.manifestOf(text));
+    }
+
+    @Test
+    void aManifestCheckedOutWithCrlfLineEndsIsRejectedWithAMessageThatNamesTheLineEndingAndTheRemedy()
+            throws IOException {
+        // covers: issue #218. This is the file a Windows checkout with core.autocrlf=true would hold.
+        String crlf = committedText().replace("\n", "\r\n");
+
+        var defect = assertThrows(IllegalStateException.class, () -> VisualFixtureCorpus.manifestOf(crlf));
+
+        assertEquals("manifest line 1" + CRLF_DEFECT, defect.getMessage());
+    }
+
+    @Test
+    void theReaderThatOpenUsesRejectsCrlfBytesAndAcceptsTheCommittedBytes() throws IOException {
+        // covers: issue #218. open() only finds the resource and hands its stream to read.
+        String text = committedText();
+
+        var defect = assertThrows(IllegalStateException.class,
+                () -> VisualFixtureCorpus.read(bytes(text.replace("\n", "\r\n"))));
+
+        assertEquals("manifest line 1" + CRLF_DEFECT, defect.getMessage());
+        assertEquals(corpus.manifest(), VisualFixtureCorpus.read(bytes(text)).manifest());
+        assertEquals("missing resource " + VisualFixtureCorpus.MANIFEST_RESOURCE,
+                assertThrows(IllegalStateException.class, () -> VisualFixtureCorpus.read(null)).getMessage());
+    }
+
+    @Test
+    void aSingleCrlfLineEndIsRejectedAtItsOwnLine() {
+        // covers: issue #218
+        List<String> lines = new ArrayList<>(corpus.manifest().lines());
+        lines.set(6, lines.get(6) + "\r");
+        String text = String.join("\n", lines) + "\n";
+
+        var defect = assertThrows(IllegalStateException.class, () -> VisualFixtureCorpus.manifestOf(text));
+
+        assertEquals("manifest line 7" + CRLF_DEFECT, defect.getMessage());
+    }
+
+    @Test
+    void aCarriageReturnWithNoLfAfterItIsADamagedRowAndNotALineEndingProblem() {
+        // covers: issue #218. A check for the pair CR LF alone would let this one through, and core.autocrlf never
+        // writes a carriage return without an LF, so the message must not send the reader to their git settings.
+        List<String> lines = new ArrayList<>(corpus.manifest().lines());
+        String line = lines.get(6);
+        lines.set(6, line.substring(0, line.length() / 2) + "\r" + line.substring(line.length() / 2));
+        String text = String.join("\n", lines) + "\n";
+
+        var defect = assertThrows(IllegalStateException.class, () -> VisualFixtureCorpus.manifestOf(text));
+
+        assertEquals("manifest line 7: found a carriage return with no LF after it; the row is damaged"
+                + " (the manifest holds no carriage return)", defect.getMessage());
+    }
+
+    @Test
+    void aCarriageReturnAtTheVeryEndOfTheTextIsADamagedRow() {
+        String text = String.join("\n", corpus.manifest().lines()) + "\r";
+
+        var defect = assertThrows(IllegalStateException.class, () -> VisualFixtureCorpus.manifestOf(text));
+
+        assertTrue(defect.getMessage().endsWith(": found a carriage return with no LF after it; the row is damaged"
+                + " (the manifest holds no carriage return)"), defect.getMessage());
+    }
+
+    @Test
+    void aManifestWhoseLastLineHasNoLfIsRejected() throws IOException {
+        String text = committedText();
+
+        var defect = assertThrows(IllegalStateException.class,
+                () -> VisualFixtureCorpus.manifestOf(text.substring(0, text.length() - 1)));
+
+        assertEquals("manifest: the last line must end in LF", defect.getMessage());
     }
 }

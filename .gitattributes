@@ -7,6 +7,9 @@
 # These are Windows script files and should use crlf
 *.bat           text eol=crlf
 
+# The frozen visual fixture manifest is hashed over LF line ends (contract Section 8.3)
+/monada-neuron-evaluation/src/main/resources/visual-fixtures-v1/manifest-v1.tsv text eol=lf
+
 # Binary files should be left untouched
 *.jar           binary
 
