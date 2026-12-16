@@ -8,7 +8,9 @@ package monada.neuron.visual;
  * <p>A geometry never changes with position, scale, rotation, color, alpha, palette or texture: those live on the
  * {@link Transform2D pose} and, later, on an appearance. It carries no name or class beyond the record kind of its
  * primitive. Equality is exact on the canonical primitive; similarity is a metric and never an identity. The 64x64
- * {@link #canonicalMask() witness mask} is derived at construction and is not part of equality.
+ * {@link #canonicalMask() witness mask} is derived at construction and is not part of equality. So are the compiled
+ * inside test and the smaller side of the canonical bounding box, which the compositor reads instead of deriving
+ * them again per layer (issue #150). {@link InstanceRasterizer} deliberately derives both per render.
  *
  * <p>The only way to obtain one is {@link #canonicalize(ShapePrimitive)}. Instances are immutable and safe to share
  * across threads, and Neuron keeps no registry of them: reuse on exact equality is a caller owned map.
@@ -20,10 +22,15 @@ public final class VisualGeometry {
 
     private final ShapePrimitive primitive;
     private final BinaryMask canonicalMask;
+    private final CenterRuleRasterizer.PointTest pointTest;
+    private final double smallerSide;
 
     private VisualGeometry(ShapePrimitive primitive) {
+        CenterRuleRasterizer rasterizer = new CenterRuleRasterizer();
         this.primitive = primitive;
-        this.canonicalMask = new CenterRuleRasterizer().render(primitive, IDENTITY, WITNESS_SIZE);
+        this.pointTest = rasterizer.compile(primitive);
+        this.smallerSide = InstanceRasterizer.smallerSide(this);
+        this.canonicalMask = rasterizer.render(pointTest, IDENTITY, WITNESS_SIZE);
     }
 
     /**
@@ -70,6 +77,19 @@ public final class VisualGeometry {
     /** The primitive rendered at 64x64 with the identity pose; shared, immutable. */
     public BinaryMask canonicalMask() {
         return canonicalMask;
+    }
+
+    /** The closed inside test of the canonical primitive, compiled once; holds only values of the primitive. */
+    CenterRuleRasterizer.PointTest pointTest() {
+        return pointTest;
+    }
+
+    /**
+     * The smaller side of the canonical bounding box, as {@link InstanceRasterizer#smallerSide} derives it, kept so
+     * the compositor applies the two pixel rule of Section 4.3 without allocating.
+     */
+    double smallerSide() {
+        return smallerSide;
     }
 
     @Override

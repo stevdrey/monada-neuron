@@ -1,6 +1,6 @@
 /**
  * Experimental, opt in visual geometry contracts of Visual Experiment 1 ({@code visual-geometry/1},
- * {@code docs/specs/visual-geometry-v1.md}, ADR 0053, issues #143 to #149).
+ * {@code docs/specs/visual-geometry-v1.md}, ADR 0053, issues #143 to #150).
  *
  * <p>The package keeps three things apart. <b>Geometry</b> is a {@link monada.neuron.visual.ShapePrimitive}
  * ({@link monada.neuron.visual.Circle}, {@link monada.neuron.visual.Square}, {@link monada.neuron.visual.Triangle},
@@ -57,6 +57,15 @@
  * and returns the same {@link monada.neuron.visual.Inverse} diagnostics; {@link monada.neuron.visual.RgbaWaveletPyramid}
  * applies it per named channel.
  *
+ * <p><b>Composition</b> (issue #150). A {@link monada.neuron.visual.Layer} joins one
+ * {@link monada.neuron.visual.ShapeInstance} to one {@link monada.neuron.visual.Appearance}: a
+ * {@link monada.neuron.visual.Fill} ({@link monada.neuron.visual.Flat} sRGB color or
+ * {@link monada.neuron.visual.Texture} image) and a straight alpha. {@link monada.neuron.visual.Compositor} paints
+ * at most 256 layers into one square {@link monada.neuron.visual.RgbaImage}: coverage by the center rule, draw order
+ * by instance ordinal and then list order, source over blending on premultiplied linear color, and straight alpha on
+ * the way out. Geometry, pose and appearance stay three separate values that meet only in a layer; a render reads
+ * every geometry by reference and adds no label.
+ *
  * <p><b>Coordinates.</b> Unit square, origin top left, {@code y} down, pixel centers at {@code (x + 0.5) / N},
  * rotation positive clockwise on screen. Shape parameters are multiples of {@code 2^-12}, and geometry equality is
  * exact on those snapped values.
@@ -64,8 +73,8 @@
  * <p><b>Failure model.</b> A malformed value (null, NaN, off the grid, degenerate) is a caller bug and throws
  * {@link java.lang.IllegalArgumentException}. A valid value outside a limit comes back as
  * {@link monada.neuron.visual.Result.Rejected} with a {@link monada.neuron.visual.VisualRejectionReason}. No
- * operation returns a partial result. Everything is bounded (64x64 pixels or bins, 16 parts, 16 holes), immutable,
- * deterministic and single threaded.
+ * operation returns a partial result. Everything is bounded (64x64 pixels or bins, 16 parts, 16 holes, 256 layers),
+ * immutable, deterministic and single threaded.
  *
  * <p><b>Boundaries.</b> Using the package is the opt in: no stage, no default composition and no other core package
  * refers to it. Nothing here is a {@link monada.neuron.signal.Signal}, extends

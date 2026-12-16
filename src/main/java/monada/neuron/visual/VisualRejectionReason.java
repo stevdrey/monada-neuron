@@ -7,7 +7,8 @@ package monada.neuron.visual;
  * {@link #CAP_EXCEEDED}, {@link #TRANSFORM_OUT_OF_RANGE} and {@link #BELOW_GRID_RESOLUTION}; issue #145 returns
  * {@link #SIZE_UNSUPPORTED} and {@link #BELOW_GRID_RESOLUTION}; issues #147 and #148 return {@link #SIZE_UNSUPPORTED}
  * and {@link #COLOR_SPACE_MISMATCH}; issue #149 returns {@link #NOT_POWER_OF_TWO}, {@link #LEVELS_UNSUPPORTED},
- * {@link #SIZE_UNSUPPORTED} and {@link #COLOR_SPACE_MISMATCH}. No code may depend on the ordinal of a reason.
+ * {@link #SIZE_UNSUPPORTED} and {@link #COLOR_SPACE_MISMATCH}; issue #150 returns {@link #SIZE_UNSUPPORTED},
+ * {@link #CAP_EXCEEDED} and {@link #TRANSFORM_OUT_OF_RANGE}. No code may depend on the ordinal of a reason.
  */
 public enum VisualRejectionReason {
     /** A width, height or raster size outside {@code [1, 64]}. */

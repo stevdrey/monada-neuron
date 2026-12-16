@@ -166,7 +166,7 @@ the children keep the issue titles and build into the package named here (ADR 00
 | `RgbaImage` | #147 | `r`, `g`, `b`, `alpha` planes, `colorSpace` | all planes same size; `colorSpace` applies to `r`, `g`, `b` and is read from them; `alpha` is straight (unassociated) and linear by definition; the factory returns `Result` (`COLOR_SPACE_MISMATCH`) |
 | `Spectrum2D` | #148 | `width`, `height`, `double[] re`, `double[] im`, `basis = DFT2D`, `sourceColorSpace`, `sourceChannel` | index `v * width + u`; DC at `(0, 0)`; full plane, always invertible; computed on the plane's stored values, never linearized by the transform |
 | `WaveletPyramid2D` | #149 | `width`, `height`, `levels`, `double[] ll`, per level `lh[j]`, `hl[j]`, `hh[j]` | `width`, `height` powers of two; `1 <= levels <= min(6, log2(min(width, height)))`; level `1` is the finest; subband `j` is `(width / 2^j) x (height / 2^j)` row major; pairs are `(2m, 2m + 1)` with `x0` at the even index |
-| `Appearance` | #150 | `Fill` (sealed: `Flat(r, g, b)` in sRGB `[0, 1]` or `Texture(RgbaImage)`), `alpha` in `[0, 1]` | attached at render time; never stored on a geometry |
+| `Appearance` | #150 (built) | `Fill` (sealed: `Flat(r, g, b)` in sRGB `[0, 1]` or `Texture(RgbaImage)`), `alpha` in `[0, 1]` | attached at render time; never stored on a geometry |
 | `ShapeHypothesis` | #144 | `geometry` (`VisualGeometry`), `pose` (`Transform2D`), `score` in `[0, 1]`, `ordinal` | lists are bounded to 8, ordered by score descending then ordinal ascending; `ordinal` is the catalogue index of the candidate (`0` to `5`, Section 4.9) or `6` for a composite hypothesis from an annotated fit, which always comes back as a list of exactly one hypothesis or an `Abstain` |
 | `Abstain` | #144 | `reason` (`EMPTY`, `TOO_SMALL`, `FULL`, `NO_PRIMITIVE_ABOVE_MARGIN`, `AMBIGUOUS`, `PART_COUNT_MISMATCH`) | returned instead of a list, never beside one |
 | `Result<T>` | #143 | `Ok(T value)` or `Rejected(VisualRejection)` | the typed result for a valid value outside a limit; no partial output |
@@ -221,10 +221,12 @@ public record Inverse(ImagePlane plane, double maxOvershoot, double maxImaginary
 public final class Dft2d { Result<Spectrum2D> forward(ImagePlane p); Result<Inverse> inverse(Spectrum2D s); }
 public final class Haar2d { Haar2d(int levels); Result<WaveletPyramid2D> forward(ImagePlane p); Result<Inverse> inverse(WaveletPyramid2D w); }
 
-// #150 (proposed, owned by issue #150)
+// #150 (built; refined in Section 15.1)
 public sealed interface Fill permits Flat, Texture {}
+public record Flat(double r, double g, double b) implements Fill {}
+public record Texture(RgbaImage image) implements Fill {}
 public record Appearance(Fill fill, double alpha) {}
-public record Layer(ShapeInstance instance, Appearance appearance) {}
+public final class Layer { Layer(ShapeInstance instance, Appearance appearance); ShapeInstance instance(); Appearance appearance(); }   // equality is the instance, then the appearance (Section 15.1)
 public final class Compositor { Result<RgbaImage> render(List<Layer> layers, int w, int h, ColorSpace out); }
 
 // monada.neuron.evaluation.visual: FixtureGenerator, FixtureManifest (proposed, owned by issue #142);
@@ -1349,6 +1351,36 @@ ADR or verdict.
   of Section 9.2 keeps the `K` largest magnitudes with ties by layout index. The package is `monada.neuron.visual`,
   not the `monada.neuron.visual.spectral` the issue names (Section 3.2, ADR 0053 decision 4). H-S2 and the comparison
   with DFT2D are reported in [visual-haar2d.md](../benchmarks/visual-haar2d.md).
+- `/1` (issue #150, pull request 1 of 2, before V5, 2026-12-12): the compositor refines the Section 3.4 sketch
+  without changing a fixture, threshold, gold value or decision rule. `Flat(r, g, b)` and `Texture(RgbaImage)` are
+  top level records beside `Fill`, `Appearance` and `Layer`; each constructor throws for a null component and for a
+  channel or alpha that is NaN, infinite or outside `[0, 1]`, and stores `-0.0` as `+0.0`. `Compositor.render` checks
+  in this order, first match wins, before any pixel is written: a null list or a null `out` throws;
+  `SIZE_UNSUPPORTED` for `w != h` or `w` outside `[1, 64]`; `CAP_EXCEEDED` above 256 layers; a null element anywhere
+  in the list throws; `TRANSFORM_OUT_OF_RANGE` when any layer, visible or not, fails the two pixel rule of Section
+  4.3. An empty list is a valid transparent image with color `0`, a layer wholly outside the raster draws nothing, and
+  a layer with alpha `0` draws nothing. A `Texture` may be `SRGB` or `LINEAR` and rectangular; an `SRGB` texel is
+  converted to linear as it is read. The output is straight alpha, and an `SRGB` output goes through
+  `SrgbCodec.toSrgb`, so an opaque white pixel reads `0.9999999999999999` and encodes to byte `255`. The list is read
+  by index and not copied. To meet the allocation budget of Section 9.2, read here as the four output sample arrays
+  plus `1 KiB`, `VisualGeometry` keeps two derived package private values built at construction (its compiled inside
+  test and the smaller side of its canonical box; neither is part of equality), and the compositor aims one reusable
+  placement of the Section 4.4 core at each layer, so the arithmetic still exists once. Only the compositor reads the two
+  cached values. `InstanceRasterizer` keeps deriving the side and compiling the inside test per render, as before
+  #150: reading the cached test made `ShapeInstanceReuseBenchmark.rasterPerInstance` about 8% slower over mixed
+  geometries and reading the cached side about 44% slower, in both cases because the JIT lost the type of the
+  primitive ahead of the scan. The cached side is built by `InstanceRasterizer`'s own derivation, so the two pixel
+  rule has one definition. **Limit found while
+  building:** on JDK 27, `StrictMath.sin` and `StrictMath.cos` each allocate a two element scratch array
+  (`FdLibm`), 64 bytes per pose, which the JIT removes only for some call profiles. ADR 0054 rules that this scratch
+  counts against the V5 budget and that each rotation is evaluated once per immutable owner. So `Layer` is a final
+  class and not a record: it has the same constructor and the same two accessors, its equality is the instance and
+  then the appearance, and it keeps the `cos` and `sin` of its pose as two derived package private values built at
+  construction. A rotation of exactly zero takes `cos = 1`, `sin = 0` without calling `StrictMath` (bit identical to
+  it). The compositor passes the pair of each layer to its placement, so a render calls no trigonometry and the budget
+  holds by construction for any rotation; the Section 4.4 values and arithmetic are unchanged ("once per render"
+  reads as at most once per render). Building a rotated layer can cost the 64 bytes instead, once, and a layer keeps
+  16 bytes more. A new pose is a new `Layer` on the same `VisualGeometry`, which is never compiled again. The evidence (fixture replay, H-C1, benchmark report) follows in pull request 2.
 
 ## 16. References
 

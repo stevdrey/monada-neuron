@@ -57,7 +57,13 @@ public final class InstanceRasterizer {
         return scale;
     }
 
-    private static double smallerSide(VisualGeometry geometry) {
+    /**
+     * The smaller side of the canonical bounding box. {@link #render} derives it per call on purpose and does not
+     * read {@link VisualGeometry#smallerSide()}: with the cached value, a loop over mixed geometries measured about
+     * 44% slower (ShapeInstanceReuseBenchmark.rasterPerInstance, issue #150), because the JIT lost the type of the
+     * primitive that this switch establishes ahead of the scan.
+     */
+    static double smallerSide(VisualGeometry geometry) {
         BoundingBox box = switch (geometry.primitive()) {
             case Composite composite -> {
                 BoundingBox union = BoundingBox.of(composite.parts().getFirst());

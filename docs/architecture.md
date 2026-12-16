@@ -673,8 +673,14 @@ its `SpatialBasis` (`HAAR2D`), source `ColorSpace` and `ImageChannel`; a coeffic
 orientation and position, and `RgbaWaveletPyramid` applies the transform per named channel. Work is `O(W · H)` and the
 pyramid is the size of its plane. Every fixture plane inverts to its bytes and keeps its energy, and every plane with
 subband gold meets it
-([visual-haar2d.md](benchmarks/visual-haar2d.md)). Every other name below is still a sketch owned by one of issues
-#150 and #151.
+([visual-haar2d.md](benchmarks/visual-haar2d.md)).
+Issue #150 adds the `Compositor`, which joins the two halves: a `Layer` is one `ShapeInstance` plus one `Appearance`
+(a `Flat` sRGB color or an `RgbaImage` `Texture`, and a straight alpha), and `Compositor.render` paints at most 256
+layers into one square `RgbaImage` of up to 64x64. Coverage is the center rule of the shared rasterizer core, draw
+order is the instance ordinal and then list order, and blending is source over on premultiplied linear color, with
+straight alpha on the way out. A render reads every geometry by reference: each `VisualGeometry` keeps its compiled
+inside test, each `Layer` keeps the cosine and sine of its pose (ADR 0054), and one re aimed placement serves every
+layer, so a render allocates nothing per layer and calls no trigonometry. Every other name below is still a sketch owned by issue #151.
 
 ```text
 Host or evaluation runner -> BinaryMask | RgbaImage | Annotation   (typed, caller owned; no Signal, no stage)
