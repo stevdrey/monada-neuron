@@ -7,7 +7,8 @@ package monada.neuron.visual;
  * one instance, one geometry or one appearance; a layer copies none of them.
  *
  * <p>A layer also keeps the cosine and the sine of its pose, evaluated once when it is built (ADR 0054), so drawing
- * it again costs no trigonometry. The pair is derived from the instance alone: it is package private and no part of
+ * it again costs no trigonometry; {@link #withInstance} and {@link #withAppearance} hand the pair on while the
+ * rotation stays the same. The pair is derived from the instance alone: it is package private and no part of
  * equality, which is the instance and then the appearance. It is a final class and not a record only because a
  * record cannot keep a derived value out of its components.
  */
@@ -42,6 +43,47 @@ public final class Layer {
             this.poseCos = StrictMath.cos(rotation);
             this.poseSin = StrictMath.sin(rotation);
         }
+    }
+
+    /** Takes the pair as given. For {@link #withInstance}, {@link #withAppearance} and the tests only. */
+    Layer(ShapeInstance instance, Appearance appearance, double poseCos, double poseSin) {
+        this.instance = instance;
+        this.appearance = appearance;
+        this.poseCos = poseCos;
+        this.poseSin = poseSin;
+    }
+
+    /**
+     * A layer with this appearance on another instance, equal to {@code new Layer(instance, appearance())}. When the
+     * rotation is the same, as after a move or a scale, it keeps the cosine and the sine of this layer and evaluates
+     * no trigonometry. This layer does not change.
+     *
+     * @param instance the placed shape of the returned layer; never null
+     * @throws IllegalArgumentException when {@code instance} is null
+     */
+    public Layer withInstance(ShapeInstance instance) {
+        if (instance == null) {
+            throw new IllegalArgumentException("instance must not be null");
+        }
+        // A Transform2D stores neither NaN nor -0.0, so rotations equal by == have the same pair bit for bit.
+        if (instance.transform().rotation() == this.instance.transform().rotation()) {
+            return new Layer(instance, appearance, poseCos, poseSin);
+        }
+        return new Layer(instance, appearance);
+    }
+
+    /**
+     * A layer with another appearance on this instance, equal to {@code new Layer(instance(), appearance)}. It keeps
+     * the cosine and the sine of this layer. This layer does not change.
+     *
+     * @param appearance the fill and alpha of the returned layer; never null
+     * @throws IllegalArgumentException when {@code appearance} is null
+     */
+    public Layer withAppearance(Appearance appearance) {
+        if (appearance == null) {
+            throw new IllegalArgumentException("appearance must not be null");
+        }
+        return new Layer(instance, appearance, poseCos, poseSin);
     }
 
     public ShapeInstance instance() {

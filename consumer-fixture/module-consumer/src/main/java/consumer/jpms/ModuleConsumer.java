@@ -46,11 +46,17 @@ import monada.neuron.routing.review.DecisionReview;
 import monada.neuron.routing.review.ReviewNotice;
 import monada.neuron.signal.Signal;
 import monada.neuron.signal.SignalKind;
+import monada.neuron.visual.Appearance;
 import monada.neuron.visual.BinaryMask;
 import monada.neuron.visual.Canonicalized;
 import monada.neuron.visual.Circle;
+import monada.neuron.visual.ColorSpace;
+import monada.neuron.visual.Compositor;
+import monada.neuron.visual.Flat;
 import monada.neuron.visual.InstanceRasterizer;
+import monada.neuron.visual.Layer;
 import monada.neuron.visual.Result;
+import monada.neuron.visual.RgbaImage;
 import monada.neuron.visual.ShapeInstance;
 import monada.neuron.visual.Transform2D;
 import monada.neuron.visual.VisualGeometry;
@@ -184,6 +190,18 @@ public final class ModuleConsumer {
                             && first.cardinality() > 0 && first.cardinality() == second.cardinality()
                             && !first.equals(second),
                     "two instances of one geometry must share it and render two different masks: " + right);
+
+            // Two layers on that geometry (issue #150): the second is the first one moved and painted again.
+            var red = new Layer(left, new Appearance(new Flat(1.0, 0.0, 0.0), 1.0));
+            var blue = red.withInstance(new ShapeInstance(c.geometry(), new Transform2D(0.25, 0.0, 0.5, 0.0), 1))
+                    .withAppearance(new Appearance(new Flat(0.0, 0.0, 1.0), 0.5));
+            var composed = new Compositor().render(List.of(red, blue), 32, 32, ColorSpace.LINEAR);
+            require(composed instanceof Result.Ok<RgbaImage>(RgbaImage image)
+                            && blue.instance().geometry() == red.instance().geometry()
+                            && image.r().sample(8, 16) == 1.0 && image.alpha().sample(8, 16) == 1.0
+                            && image.b().sample(24, 16) == 1.0 && image.alpha().sample(24, 16) == 0.5
+                            && image.alpha().sample(0, 0) == 0.0,
+                    "two layers of one geometry must compose into one image: " + composed);
         }
 
         System.out.println("[module-consumer] " + self.getName() + " reads " + neuron.getName()
