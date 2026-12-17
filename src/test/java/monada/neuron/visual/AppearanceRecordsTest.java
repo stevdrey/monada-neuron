@@ -1,5 +1,5 @@
-// ABOUTME: Tests the appearance values of issue #150: Flat, Texture, Appearance and Layer (spec 0017, AC-1).
-// ABOUTME: Covers validation, the stored zero sign, sharing by reference and the absence of any label component.
+// ABOUTME: Tests the appearance values of issue #150: Flat, Texture, Appearance and Layer (spec 0017, AC-1, AC-20).
+// ABOUTME: Covers validation, the stored zero sign, sharing by reference, pair reuse and the absence of any label.
 package monada.neuron.visual;
 
 import static monada.neuron.visual.VisualFixtures.BASE_POSE;
@@ -27,6 +27,9 @@ class AppearanceRecordsTest {
 
     private static final double[] MALFORMED = {
             Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, -0.001, 1.5, Math.nextUp(1.0)};
+
+    private static final double MARK_COS = 5;
+    private static final double MARK_SIN = 7;
 
     private Object sink;
     private final Flat red = new Flat(1, 0, 0);
@@ -167,6 +170,77 @@ class AppearanceRecordsTest {
         assertTrue(allocated <= empty + 32, "a layer allocated " + allocated + " bytes, an object " + empty);
     }
 
+    // Pair reuse (AC-20). No angle has the marked pair, so a kept mark is a reused pair and a lost one a new pair.
+
+    @Test
+    void aNewAppearanceKeepsThePairOfTheLayer() {
+        var layer = marked(1);
+        var appearance = new Appearance(new Flat(0, 1, 0), 0.25);
+
+        var painted = layer.withAppearance(appearance);
+
+        assertSame(appearance, painted.appearance());
+        assertSame(layer.instance(), painted.instance());
+        assertPair(MARK_COS, MARK_SIN, painted);
+    }
+
+    @Test
+    void aNewInstanceAtAnEqualAngleKeepsThePairOfTheLayer() {
+        for (double rotation : new double[] {1, 0, Math.PI}) {
+            var layer = marked(rotation);
+            var moved = new ShapeInstance(layer.instance().geometry(), new Transform2D(0.25, -0.5, 0.5, rotation), 7);
+
+            var placed = layer.withInstance(moved);
+
+            assertSame(moved, placed.instance());
+            assertSame(layer.appearance(), placed.appearance());
+            assertPair(MARK_COS, MARK_SIN, placed);
+        }
+    }
+
+    @Test
+    void aNewInstanceAtAnotherAngleGetsTheStrictMathPairOfThatAngle() {
+        var layer = marked(1);
+
+        for (double rotation : new double[] {Math.nextUp(1.0), -1, 2.5, Math.PI}) {
+            var turned = layer.withInstance(turned(rotation));
+
+            assertPair(StrictMath.cos(rotation), StrictMath.sin(rotation), turned);
+        }
+        assertPair(1, 0, layer.withInstance(turned(0)));
+        assertPair(StrictMath.cos(1), StrictMath.sin(1), marked(0).withInstance(turned(1)));
+    }
+
+    @Test
+    void aLayerMadeFromAnotherEqualsOneFromThePublicConstructorAndLeavesTheOriginalAlone() {
+        var appearance = new Appearance(red, 0.5);
+        var other = new Appearance(new Flat(0, 0, 1), 1);
+        var start = turned(1);
+        var layer = new Layer(start, appearance);
+
+        for (double rotation : new double[] {1, 0, -2}) {
+            var next = new ShapeInstance(start.geometry(), new Transform2D(0.1, 0.2, 0.5, rotation), 3);
+            var expected = new Layer(next, other);
+
+            var made = layer.withInstance(next).withAppearance(other);
+
+            assertEquals(expected, made);
+            assertEquals(expected.hashCode(), made.hashCode());
+            assertPair(expected.poseCos(), expected.poseSin(), made);
+        }
+        assertSame(start, layer.instance());
+        assertSame(appearance, layer.appearance());
+        assertPair(StrictMath.cos(1), StrictMath.sin(1), layer);
+    }
+
+    @Test
+    void aNullInstanceOrAppearanceIsRejectedWhenMakingALayerFromAnother() {
+        var layer = new Layer(instance, new Appearance(red, 1));
+
+        assertThrows(IllegalArgumentException.class, () -> layer.withInstance(null));
+        assertThrows(IllegalArgumentException.class, () -> layer.withAppearance(null));
+    }
+
     @Test
     void noAppearanceTypeCarriesALabelANameOrAnId() {
         for (Class<?> type : new Class<?>[] {Flat.class, Texture.class, Appearance.class}) {
@@ -192,10 +266,24 @@ class AppearanceRecordsTest {
                 && Modifier.isPrivate(field.getModifiers())), "every field is private and final");
         assertTrue(Modifier.isFinal(Layer.class.getModifiers()));
         // The pair is derived, so it is not part of the public surface.
-        assertEquals(List.of("appearance", "equals", "hashCode", "instance", "toString"),
+        assertEquals(List.of("appearance", "equals", "hashCode", "instance", "toString", "withAppearance",
+                        "withInstance"),
                 Arrays.stream(Layer.class.getDeclaredMethods())
                         .filter(method -> Modifier.isPublic(method.getModifiers()))
                         .map(Method::getName).sorted().toList());
+    }
+
+    private ShapeInstance turned(double rotation) {
+        return new ShapeInstance(geometry(CIRCLE), new Transform2D(0, 0, 0.75, rotation), 0);
+    }
+
+    private Layer marked(double rotation) {
+        return new Layer(turned(rotation), new Appearance(red, 1), MARK_COS, MARK_SIN);
+    }
+
+    private void assertPair(double cos, double sin, Layer layer) {
+        assertEquals(Double.doubleToRawLongBits(cos), Double.doubleToRawLongBits(layer.poseCos()), "cos");
+        assertEquals(Double.doubleToRawLongBits(sin), Double.doubleToRawLongBits(layer.poseSin()), "sin");
     }
 
     private List<String> names(Class<?> record) {

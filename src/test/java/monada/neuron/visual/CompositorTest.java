@@ -1,5 +1,5 @@
-// ABOUTME: Tests the compositor of issue #150 (spec 0017, AC-2 to AC-10): coverage, draw order, blending, textures,
-// ABOUTME: clipping, holes, the order of the checks, determinism, geometry reuse and the allocation budget.
+// ABOUTME: Tests the compositor of issue #150 (spec 0017, AC-2 to AC-10, AC-21): coverage, draw order, blending,
+// ABOUTME: textures, clipping, holes, the order of the checks, determinism, geometry reuse and the allocation budget.
 package monada.neuron.visual;
 
 import static monada.neuron.visual.VisualFixtures.BASE_POSE;
@@ -16,6 +16,7 @@ import static monada.neuron.visual.VisualFixtures.rejection;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -514,6 +515,59 @@ class CompositorTest {
         }
     }
 
+    @Test
+    void aLayerMovedScaledOrTurnedWithWithInstanceReadsTheSameCompiledTest() {
+        Layer layer = layer(duck, BASE_POSE, 0, RED, 1);
+        CenterRuleRasterizer.PointTest compiled = duck.pointTest();
+
+        for (Result<ShapeInstance> next : List.of(layer.instance().translatedBy(0.1, -0.2),
+                layer.instance().scaledBy(0.5), layer.instance().rotatedBy(1))) {
+            Layer made = layer.withInstance(ok(next));
+
+            assertNotEquals(layer, made);
+            assertSame(duck, made.instance().geometry());
+            assertSame(compiled, made.instance().geometry().pointTest());
+        }
+    }
+
+    @Test
+    void layersMadeFromAnotherRenderTheBitsOfLayersBuiltDirectly() {
+        Layer start = layer(duck, new Transform2D(0, 0, 0.5, 1), 0, RED, 0.5);
+        Appearance paint = new Appearance(texture(checker(5, 3, ColorSpace.SRGB)), 0.75);
+
+        for (double rotation : new double[] {1, 0, -2.5}) {
+            ShapeInstance next = new ShapeInstance(duck, new Transform2D(0.1, -0.05, 0.75, rotation), 2);
+
+            RgbaImage made = ok(compositor.render(
+                    List.of(start, start.withInstance(next).withAppearance(paint)), 64, 64, ColorSpace.SRGB));
+            RgbaImage built = ok(compositor.render(List.of(start, new Layer(next, paint)), 64, 64, ColorSpace.SRGB));
+
+            assertArrayEquals(bits(built), bits(made), "rotation " + rotation);
+        }
+    }
+
+    // Negative controls (AC-21): the checks above can fail.
+
+    @Test
+    void aStalePairIsSeenAgainstTheInstanceMask() {
+        ShapeInstance turned = new ShapeInstance(geometry(T2), new Transform2D(0, 0, 0.75, 1), 0);
+        BinaryMask mask = ok(new InstanceRasterizer().render(turned, 64));
+        Appearance opaque = new Appearance(RED, 1);
+
+        assertEquals(0, pixelsOffTheMask(new Layer(turned, opaque), mask));
+        assertTrue(pixelsOffTheMask(new Layer(turned, opaque, 1, 0), mask) > 0,
+                "a layer holding the pair of rotation 0 must not match the mask at rotation 1");
+    }
+
+    @Test
+    void aGeometryCanonicalizedAgainForANewPoseIsSeenByTheIdentityCheck() {
+        VisualGeometry rebuilt = geometry(DUCK);
+
+        assertEquals(duck, rebuilt);
+        assertNotSame(duck, rebuilt);
+        assertNotSame(duck.pointTest(), rebuilt.pointTest());
+    }
+
     // Allocation budget (AC-9).
 
     @Test
@@ -655,6 +709,20 @@ class CompositorTest {
 
     private double roundTrip(double srgb) {
         return SrgbCodec.toSrgb(SrgbCodec.toLinear(srgb));
+    }
+
+    /** The pixels of a 64x64 render of {@code layer} alone whose alpha disagrees with {@code mask}. */
+    private int pixelsOffTheMask(Layer layer, BinaryMask mask) {
+        RgbaImage image = ok(compositor.render(List.of(layer), 64, 64, ColorSpace.SRGB));
+        int count = 0;
+        for (int y = 0; y < 64; y++) {
+            for (int x = 0; x < 64; x++) {
+                if (image.alpha().sample(x, y) > 0 != mask.get(x, y)) {
+                    count++;
+                }
+            }
+        }
+        return count;
     }
 
     private int covered(RgbaImage image) {
