@@ -158,4 +158,70 @@ class VisualFixtureCorpusTest {
     void aLoadMustNameItsSplit() {
         assertThrows(NullPointerException.class, () -> corpus.load(null));
     }
+
+    private LoadedFixture validation(String id, int size) {
+        return corpus.load(FixtureSplit.VALIDATION).stream()
+                .filter(fixture -> fixture.row().id().equals(id) && fixture.row().size() == size).findFirst()
+                .orElseThrow();
+    }
+
+    @Test
+    void theGoldLayersOfAShapeRenderIdAreTheOnesItsRowPrints() {
+        LoadedFixture duck = validation("c-shp-01", 32);
+
+        List<GoldLayer> layers = corpus.goldLayers(duck);
+
+        assertEquals(3, layers.size());
+        assertEquals(duck.row().goldLayers(), String.join(" | ", layers.stream().map(GoldLayer::print).toList()));
+    }
+
+    @Test
+    void theGoldShapeOfAMaskIdIsTheOneItsRowPrints() {
+        LoadedFixture twoSquares = validation("m-cmp-23", 64);
+
+        assertEquals(twoSquares.row().goldGeometry(), corpus.goldShape(twoSquares).print());
+    }
+
+    @Test
+    void theGoldCoverageOfAMaskIdAtItsGoldPoseIsItsStoredPixels() {
+        for (int size : new int[] {32, 64}) {
+            LoadedFixture twoSquares = validation("m-cmp-23", size);
+            var poseOne = new GoldTransform(0x0.0p0, 0x0.0p0, 0x1.8p-1, 0x0.0p0);
+            assertEquals(poseOne.print(), twoSquares.row().goldTransform());
+
+            assertArrayEquals(twoSquares.pixels(), corpus.goldCoverage(corpus.goldShape(twoSquares), poseOne, size));
+        }
+    }
+
+    @Test
+    void theGoldCoverageMayBeLargerThanAFixtureSoACallerCanSupersample() {
+        GoldShape shape = corpus.goldShape(validation("m-cmp-23", 64));
+        var identity = new GoldTransform(0, 0, 1, 0);
+
+        byte[] coverage = corpus.goldCoverage(shape, identity, 512);
+
+        assertEquals(512 * 512, coverage.length);
+        // Two squares side by side fill the middle half of the unit square: rows 128 to 383 of 512.
+        assertEquals(512 * 256, (int) java.util.stream.IntStream.range(0, coverage.length)
+                .filter(i -> coverage[i] != 0).count());
+        assertTrue(java.util.stream.IntStream.range(0, coverage.length)
+                .allMatch(i -> coverage[i] == 0 || coverage[i] == (byte) 255));
+    }
+
+    @Test
+    void theGoldAccessorsRejectAFixtureWithoutThatGoldAndABadSize() {
+        LoadedFixture mask = validation("m-cmp-23", 64);
+        LoadedFixture render = validation("c-shp-01", 64);
+        GoldShape shape = corpus.goldShape(mask);
+        var identity = new GoldTransform(0, 0, 1, 0);
+
+        assertThrows(IllegalArgumentException.class, () -> corpus.goldLayers(mask));
+        assertThrows(IllegalArgumentException.class, () -> corpus.goldShape(render));
+        assertThrows(IllegalArgumentException.class, () -> corpus.goldLayers(null));
+        assertThrows(IllegalArgumentException.class, () -> corpus.goldShape(null));
+        assertThrows(IllegalArgumentException.class, () -> corpus.goldCoverage(null, identity, 64));
+        assertThrows(IllegalArgumentException.class, () -> corpus.goldCoverage(shape, null, 64));
+        assertThrows(IllegalArgumentException.class, () -> corpus.goldCoverage(shape, identity, 0));
+        assertThrows(IllegalArgumentException.class, () -> corpus.goldCoverage(shape, identity, 513));
+    }
 }

@@ -7,8 +7,11 @@ package monada.neuron.evaluation.visual;
  * @param ty translation along y, in unit square units
  * @param scale uniform scale about the center {@code (0.5, 0.5)}
  * @param rotation radians, positive clockwise on screen
+ *
+ * <p>Public since issue #150. The constructor checks nothing: a pose outside the range of the contract is a caller
+ * bug that the consumer of the pose reports.
  */
-record GoldTransform(double tx, double ty, double scale, double rotation) {
+public record GoldTransform(double tx, double ty, double scale, double rotation) {
 
     /** The value in the manifest grammar of Section 8.3: four {@link Double#toHexString} values. */
     String print() {
