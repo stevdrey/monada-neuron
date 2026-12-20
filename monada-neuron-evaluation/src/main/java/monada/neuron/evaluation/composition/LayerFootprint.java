@@ -49,6 +49,8 @@ public final class LayerFootprint {
             err.println("this JVM offers no class histogram (DiagnosticCommand gcClassHistogram)");
             return 2;
         }
+        // The first measurement also pays for classes and caches the JVM loads once, so one is thrown away.
+        retainedPerCopy(8, true, 1000);
         out.println("layers\tgeometry\tcopies\tretained_bytes_per_copy\tretained_bytes_per_layer");
         for (int layers : new int[] {1, 8, 256}) {
             for (boolean rebuilt : new boolean[] {false, true}) {
