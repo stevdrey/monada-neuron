@@ -13,8 +13,11 @@ import java.util.Optional;
  * @param fill flat sRGB bytes or the id of a texture fixture
  * @param alpha straight alpha in {@code [0, 1]}
  * @param background true for a stored, never fitted background layer
+ *
+ * <p>Public since issue #150, so the composition evaluation can read the layers of a shape render id through
+ * {@link VisualFixtureCorpus#goldLayers(LoadedFixture)}. It still holds no type of {@code monada.neuron.visual}.
  */
-record GoldLayer(GoldShape geometry, GoldTransform transform, Optional<Annotation> annotation, Fill fill,
+public record GoldLayer(GoldShape geometry, GoldTransform transform, Optional<Annotation> annotation, Fill fill,
                  double alpha, boolean background) {
 
     /** The value in the manifest grammar of Section 8.3. */
@@ -25,14 +28,14 @@ record GoldLayer(GoldShape geometry, GoldTransform transform, Optional<Annotatio
     }
 
     /** What a layer is painted with. */
-    sealed interface Fill {
+    public sealed interface Fill {
 
         /** The value in the manifest grammar of Section 8.3. */
         String print();
     }
 
     /** A flat sRGB color in bytes. */
-    record Flat(int r, int g, int b) implements Fill {
+    public record Flat(int r, int g, int b) implements Fill {
 
         @Override
         public String print() {
@@ -41,7 +44,7 @@ record GoldLayer(GoldShape geometry, GoldTransform transform, Optional<Annotatio
     }
 
     /** The decoded RGBA image of another fixture id, taken at the same fixture size. */
-    record Texture(String fixtureId) implements Fill {
+    public record Texture(String fixtureId) implements Fill {
 
         @Override
         public String print() {
@@ -50,7 +53,7 @@ record GoldLayer(GoldShape geometry, GoldTransform transform, Optional<Annotatio
     }
 
     /** The kinds ({@code CIRCLE}, {@code SQUARE}, {@code TRIANGLE}) of a composite layer's parts and holes. */
-    record Annotation(List<String> parts, List<String> holes) {
+    public record Annotation(List<String> parts, List<String> holes) {
 
         public Annotation {
             parts = List.copyOf(parts);

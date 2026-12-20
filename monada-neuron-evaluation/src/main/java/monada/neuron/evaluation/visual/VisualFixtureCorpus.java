@@ -24,9 +24,13 @@ public final class VisualFixtureCorpus {
 
     static final String MANIFEST_RESOURCE = "/visual-fixtures-v1/manifest-v1.tsv";
 
+    /** Eight times the largest fixture size, so a 64x64 render can be supersampled 8x8. */
+    static final int MAX_COVERAGE_SIZE = 512;
+
     private final VisualFixtureManifest manifest;
     private final FixtureCatalogue catalogue = new FixtureCatalogue();
     private final FixtureRenderer renderer = new FixtureRenderer(catalogue);
+    private final MaskRenderer masks = new MaskRenderer();
 
     private VisualFixtureCorpus(VisualFixtureManifest manifest) {
         this.manifest = manifest;
@@ -85,6 +89,63 @@ public final class VisualFixtureCorpus {
      */
     public List<LoadedFixture> loadEverySplitForLosslessChecks() {
         return load(manifest.rows());
+    }
+
+    /**
+     * The layers of a shape render fixture, in {@code gold_layers} order, which is the draw order (contract Section
+     * 8.8). They come from the catalogue the manifest was frozen from, so they are the values the row prints.
+     *
+     * @param fixture a loaded shape render fixture
+     * @return its layers, never empty
+     * @throws IllegalArgumentException when {@code fixture} is null or its id has no layers
+     */
+    public List<GoldLayer> goldLayers(LoadedFixture fixture) {
+        List<GoldLayer> layers = definition(fixture).layers();
+        if (layers.isEmpty()) {
+            throw new IllegalArgumentException("fixture " + fixture.row().id() + " has no gold layers");
+        }
+        return layers;
+    }
+
+    /**
+     * The gold geometry of a mask fixture.
+     *
+     * @param fixture a loaded mask fixture
+     * @return its {@code gold_geometry}
+     * @throws IllegalArgumentException when {@code fixture} is null or its {@code gold_geometry} is {@code NONE}
+     */
+    public GoldShape goldShape(LoadedFixture fixture) {
+        return definition(fixture).shape().orElseThrow(() -> new IllegalArgumentException(
+                "fixture " + fixture.row().id() + " has no gold geometry"));
+    }
+
+    /**
+     * The analytic render of a gold shape at a pose by the corpus' own renderer, which shares no code with
+     * {@code monada.neuron.visual}. A size above the fixture sizes is allowed so a caller can supersample.
+     *
+     * @param shape the gold shape
+     * @param pose the pose, any pose, not only one a fixture uses
+     * @param n the raster size, in {@code [1, 512]}
+     * @return {@code n * n} bytes in raster order, {@code 0} for background and {@code 255} for foreground
+     * @throws IllegalArgumentException when {@code shape} or {@code pose} is null or {@code n} is outside
+     *                                  {@code [1, 512]}
+     */
+    public byte[] goldCoverage(GoldShape shape, GoldTransform pose, int n) {
+        if (shape == null || pose == null) {
+            throw new IllegalArgumentException("shape and pose must not be null");
+        }
+        if (n < 1 || n > MAX_COVERAGE_SIZE) {
+            throw new IllegalArgumentException("n must be in [1, " + MAX_COVERAGE_SIZE + "], was " + n);
+        }
+        return masks.renderShape(shape, pose, n);
+    }
+
+    private FixtureDefinition definition(LoadedFixture fixture) {
+        if (fixture == null) {
+            throw new IllegalArgumentException("fixture must not be null");
+        }
+        return catalogue.find(fixture.row().id()).orElseThrow(() -> new IllegalArgumentException(
+                "fixture " + fixture.row().id() + " is not in the catalogue"));
     }
 
     private List<LoadedFixture> load(List<ManifestRow> rows) {

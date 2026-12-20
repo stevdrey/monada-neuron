@@ -249,7 +249,7 @@ public final class PrimitiveFitterEvaluation {
      * annotated composite, mean symmetric boundary distance at most {@code 0.5} px and Hausdorff distance at most
      * {@code 1.5} px, every bound inclusive.
      */
-    boolean meetsGeometryRow(double iou, GeometryMetrics.BoundaryDistances boundary, boolean annotated) {
+    public boolean meetsGeometryRow(double iou, GeometryMetrics.BoundaryDistances boundary, boolean annotated) {
         double bar = annotated ? COMPOSITE_IOU : PRIMITIVE_IOU;
         return iou >= bar && boundary.mean() <= MEAN_BOUNDARY && boundary.hausdorff() <= HAUSDORFF;
     }
@@ -336,7 +336,7 @@ public final class PrimitiveFitterEvaluation {
     }
 
     /** The canonical centroid minus {@code 0.5}: the vertex mean of a triangle, the center otherwise. */
-    private double[] centroid(ShapePrimitive primitive) {
+    public double[] centroid(ShapePrimitive primitive) {
         return switch (primitive) {
             case Circle c -> new double[] {c.cx() - 0.5, c.cy() - 0.5};
             case Square s -> new double[] {s.cx() - 0.5, s.cy() - 0.5};
@@ -346,7 +346,7 @@ public final class PrimitiveFitterEvaluation {
         };
     }
 
-    private double period(ShapePrimitive primitive, int ordinal) {
+    public double period(ShapePrimitive primitive, int ordinal) {
         return switch (primitive) {
             case Circle _ -> 0;
             case Square _ -> Math.PI / 2;
