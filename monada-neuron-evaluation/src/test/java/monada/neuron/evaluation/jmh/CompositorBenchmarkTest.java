@@ -9,8 +9,8 @@ import monada.neuron.visual.Result;
 import monada.neuron.visual.RgbaImage;
 import monada.neuron.visual.SrgbCodec;
 import org.junit.jupiter.api.Test;
-import org.openjdk.jmh.infra.Blackhole;
 
+import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,8 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class CompositorBenchmarkTest {
 
     private final CompositorBenchmark benchmark = new CompositorBenchmark();
-    private final Blackhole blackhole = new Blackhole(
-            "Today's password is swordfish. I understand instantiating Blackholes directly is dangerous.");
+    private final List<Object> rendered = new ArrayList<>();
 
     private CompositorBenchmark.RenderState render(int layers, String fill, String pose, String profile) {
         var state = new CompositorBenchmark.RenderState();
@@ -152,18 +151,18 @@ class CompositorBenchmarkTest {
         assertEquals(8, geometryObjects(benchmark.prepare(8, true)));
         for (String phase : List.of("prepare", "once", "repeated", "movingWith", "movingNew", "turningWith",
                 "turningNew")) {
-            assertEquals(1, geometryObjects(benchmark.lifecycle(lifecycle(8, "shared", phase), blackhole)), phase);
-            assertEquals(8, geometryObjects(benchmark.lifecycle(lifecycle(8, "rebuilt", phase), blackhole)), phase);
+            assertEquals(1, geometryObjects(benchmark.runLifecycle(lifecycle(8, "shared", phase), rendered::add)), phase);
+            assertEquals(8, geometryObjects(benchmark.runLifecycle(lifecycle(8, "rebuilt", phase), rendered::add)), phase);
         }
     }
 
     @Test
     void movingAndTurningEndAtTheLastPoseWhicheverWayTheLayerIsBuilt() {
         List<Layer> start = benchmark.prepare(8, false);
-        List<Layer> movedWith = benchmark.lifecycle(lifecycle(8, "shared", "movingWith"), blackhole);
-        List<Layer> movedNew = benchmark.lifecycle(lifecycle(8, "shared", "movingNew"), blackhole);
-        List<Layer> turnedWith = benchmark.lifecycle(lifecycle(8, "shared", "turningWith"), blackhole);
-        List<Layer> turnedNew = benchmark.lifecycle(lifecycle(8, "shared", "turningNew"), blackhole);
+        List<Layer> movedWith = benchmark.runLifecycle(lifecycle(8, "shared", "movingWith"), rendered::add);
+        List<Layer> movedNew = benchmark.runLifecycle(lifecycle(8, "shared", "movingNew"), rendered::add);
+        List<Layer> turnedWith = benchmark.runLifecycle(lifecycle(8, "shared", "turningWith"), rendered::add);
+        List<Layer> turnedNew = benchmark.runLifecycle(lifecycle(8, "shared", "turningNew"), rendered::add);
 
         assertEquals(movedWith, movedNew);
         assertEquals(turnedWith, turnedNew);
@@ -174,7 +173,7 @@ class CompositorBenchmarkTest {
                 movedWith.get(3).instance().transform().rotation());
         assertEquals(start.get(3).instance().transform().rotation() + 0.01 * 99,
                 turnedWith.get(3).instance().transform().rotation(), 1e-12);
-        assertEquals(benchmark.lifecycle(lifecycle(8, "shared", "repeated"), blackhole), start);
+        assertEquals(benchmark.runLifecycle(lifecycle(8, "shared", "repeated"), rendered::add), start);
     }
 
     @Test
@@ -205,7 +204,12 @@ class CompositorBenchmarkTest {
     }
 
     @Test
-    void theOutputPlanesArmRuns() {
-        benchmark.outputPlanes(blackhole);
+    void theLifecycleRendersOnceOrAHundredTimes() {
+        benchmark.runLifecycle(lifecycle(8, "shared", "prepare"), rendered::add);
+        assertEquals(0, rendered.size());
+        benchmark.runLifecycle(lifecycle(8, "shared", "once"), rendered::add);
+        assertEquals(1, rendered.size());
+        benchmark.runLifecycle(lifecycle(8, "shared", "movingWith"), rendered::add);
+        assertEquals(1 + CompositorBenchmark.REPEATS, rendered.size());
     }
 }
