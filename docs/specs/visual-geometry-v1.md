@@ -1389,6 +1389,22 @@ ADR or verdict.
   the constructor from the same two values. So a move, a scale or a new color evaluates no trigonometry, which
   completes ADR 0054's rule that a rotation is evaluated again only when the angle changes. The pair stays package
   private: no public way builds a layer whose pair belongs to another angle.
+- `/1` (issue #150, pull request 3 of 3, V5 evidence, 2026-12-20): no fixture, threshold, gold value, decision rule
+  or rendered bit changes. The evaluation module gains the composition evaluation
+  (`runCompositionEvaluation`), `CompositorBenchmark` and the report
+  [visual-composition.md](../benchmarks/visual-composition.md); `GoldLayer`, `GoldShape` and `GoldTransform` become
+  public and `VisualFixtureCorpus` hands out gold layers, gold shapes and gold coverage masks. **Result at V5, on
+  validation, read as the maintainer approved on 2026-12-12:** the gold layer replay holds on all eight shape render
+  ids at both sizes with byte error `0`; the eight instances of every composite id hold one geometry object; one
+  compositor call is byte identical to direct mask filling on 10 of 10 rows; all 56 `Compositor.render` JMH rows, in
+  a fresh JVM and after fitting, allocate at most the planes plus 480 bytes against the budget of the planes plus
+  `1 KiB`; no latency budget is overrun (one layer `61 µs` against `1 ms`, IoU `4.5 µs` against `0.1 ms`); and the
+  three negative controls are detected. **H-C1 does not hold:** the reuse oracle fails on `m-cmp-02` (0 of 15 gated
+  renders; its pose 2 clips the beak, so the fitted canonical geometry is that of the clipped shape) and on
+  `m-cmp-21` (10 of 15; the fitted middle square is larger and turned), and the gated beak layer of `c-shp-01` at 64
+  abstains as `AMBIGUOUS` between `T2` and `T3`, which fails its id. All three are fitter results; nothing was tuned
+  and the test split was not scored. V5 is therefore not passed on this evidence, and the ruling under Section 11.1
+  is the maintainer's.
 
 ## 16. References
 

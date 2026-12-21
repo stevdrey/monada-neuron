@@ -5,6 +5,7 @@ package monada.neuron.evaluation.jmh;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import monada.neuron.evaluation.composition.CompositionWorkloads;
 import monada.neuron.evaluation.composition.DirectMaskFill;
 import monada.neuron.evaluation.geometry.GeometryMetrics;
@@ -228,12 +229,17 @@ public class CompositorBenchmark {
 
     @Benchmark
     public List<Layer> lifecycle(LifecycleState state, Blackhole blackhole) {
+        return runLifecycle(state, blackhole::consume);
+    }
+
+    /** The body of the arm {@code lifecycle}; every render result goes to {@code sink}. */
+    List<Layer> runLifecycle(LifecycleState state, Consumer<Object> sink) {
         boolean rebuilt = state.geometry.equals("rebuilt");
         List<Layer> layers = prepare(state.layers, rebuilt);
         if (state.phase.equals("prepare")) {
             return layers;
         }
-        blackhole.consume(compositor.render(layers, SIZE, SIZE, ColorSpace.SRGB));
+        sink.accept(compositor.render(layers, SIZE, SIZE, ColorSpace.SRGB));
         if (state.phase.equals("once")) {
             return layers;
         }
@@ -243,7 +249,7 @@ public class CompositorBenchmark {
             if (!state.phase.equals("repeated")) {
                 change(layers, r, turning, keepPair, rebuilt);
             }
-            blackhole.consume(compositor.render(layers, SIZE, SIZE, ColorSpace.SRGB));
+            sink.accept(compositor.render(layers, SIZE, SIZE, ColorSpace.SRGB));
         }
         return layers;
     }
