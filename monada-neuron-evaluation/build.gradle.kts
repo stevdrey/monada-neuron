@@ -420,6 +420,17 @@ tasks.register<JavaExec>("runColorEvaluation") {
     args("--output-dir", layout.buildDirectory.dir("visual-color").get().asFile.absolutePath)
 }
 
+// Composition evaluation (Issue #150, spec 0017): the gold layer replay on every split, H-C1 on validation with its
+// negative controls, and the allocation checks. Writes report.md, report.json, digest.txt and one PNG per shape render
+// under build/ only.
+tasks.register<JavaExec>("runCompositionEvaluation") {
+    group = "benchmark"
+    description = "Replays every visual-fixtures/1 shape render through the compositor and checks H-C1 on validation with its negative controls (Issue #150)"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("monada.neuron.evaluation.composition.CompositionRunner")
+    args("--output-dir", layout.buildDirectory.dir("visual-composition").get().asFile.absolutePath)
+}
+
 tasks.register<JavaExec>("runSpectralEvaluation") {
     group = "benchmark"
     description = "Checks H-S1 (DFT2D exact bins, reference, Parseval, round trip) on every visual-fixtures/1 RGB image and reports phase kept and phase destroyed reconstructions on train and validation (Issue #148)"

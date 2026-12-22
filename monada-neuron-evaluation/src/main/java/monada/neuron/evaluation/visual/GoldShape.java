@@ -7,8 +7,11 @@ import java.util.stream.Collectors;
  * A gold shape of the fixture catalogue, in grid numerators of {@code 1 / 4096} (contract {@code visual-geometry/1}
  * Section 8.3). It is deliberately not a type of {@code monada.neuron.visual}: the corpus is the gold those types are
  * judged against, so it shares no code with them (spec 0013, decision 1).
+ *
+ * <p>Public since issue #150, so an evaluation outside this package can read a gold shape and ask the corpus for its
+ * analytic render ({@link VisualFixtureCorpus#goldCoverage}).
  */
-sealed interface GoldShape {
+public sealed interface GoldShape {
 
     /** The value in the manifest grammar of Section 8.3. */
     String print();
