@@ -165,15 +165,20 @@ class CompositionEvaluationTest {
     }
 
     @Test
-    void aFailingPartFailsTheVerdictAndAnUnmeasuredAllocationDoesNot() {
+    void aFailingPartOrAnUnmeasuredAllocationKeepsTheVerdictFromHolding() {
         var over = new CompositionEvaluation.Allocation("over", 64, Optional.of(false));
         var unmeasured = new CompositionEvaluation.Allocation("unmeasured", 64, Optional.empty());
         var missed = new CompositionEvaluation.Control("missed", "reuse", false, "");
 
         assertFalse(new CompositionEvaluation.Outcome(outcome.replays(), outcome.reuse(), outcome.color(),
                 outcome.controls(), List.of(over)).allocationHolds());
-        assertTrue(new CompositionEvaluation.Outcome(outcome.replays(), outcome.reuse(), outcome.color(),
-                outcome.controls(), List.of(unmeasured)).allocationHolds());
+        var notMeasured = new CompositionEvaluation.Outcome(outcome.replays(), outcome.reuse(), outcome.color(),
+                outcome.controls(), List.of(unmeasured));
+        assertEquals(Optional.empty(), notMeasured.allocationVerdict());
+        assertFalse(notMeasured.allocationHolds());
+        assertFalse(notMeasured.hypothesisHolds());
+        assertEquals(Optional.of(false), new CompositionEvaluation.Outcome(outcome.replays(), outcome.reuse(),
+                outcome.color(), outcome.controls(), List.of(unmeasured, over)).allocationVerdict());
         assertFalse(new CompositionEvaluation.Outcome(outcome.replays(), outcome.reuse(), outcome.color(),
                 List.of(missed), outcome.allocations()).holds());
         assertFalse(new CompositionEvaluation.Outcome(outcome.replays(), List.of(), outcome.color(),

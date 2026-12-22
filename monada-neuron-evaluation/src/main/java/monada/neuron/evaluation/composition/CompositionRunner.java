@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.TreeMap;
+import java.util.function.Supplier;
 import javax.imageio.ImageIO;
 import monada.neuron.evaluation.visual.VisualFixtureCorpus;
 
@@ -35,7 +36,8 @@ import monada.neuron.evaluation.visual.VisualFixtureCorpus;
  * scored on validation only. The test split's fitted layers are never scored; that belongs to issue #151.
  *
  * <p>Exit status {@code 0} when everything holds, {@code 1} when a check fails or a control is not detected,
- * {@code 2} on a usage or I/O error.
+ * {@code 2} on a usage or I/O error or when the fixtures cannot be loaded or evaluated. An allocation check that this
+ * JVM cannot measure does not hold, so it gives {@code 1}.
  */
 public final class CompositionRunner {
 
@@ -46,13 +48,25 @@ public final class CompositionRunner {
     }
 
     int execute(String[] args, PrintStream out, PrintStream err) {
+        return execute(args, out, err, VisualFixtureCorpus::open);
+    }
+
+    /** The same run over a given corpus source, so a test can make loading fail. */
+    int execute(String[] args, PrintStream out, PrintStream err, Supplier<VisualFixtureCorpus> source) {
         if (args.length != 2 || !args[0].equals("--output-dir")) {
             err.println(USAGE);
             return 2;
         }
         Path outputDir = Path.of(args[1]);
-        VisualFixtureCorpus corpus = VisualFixtureCorpus.open();
-        CompositionEvaluation.Outcome outcome = new CompositionEvaluation(corpus).run();
+        VisualFixtureCorpus corpus;
+        CompositionEvaluation.Outcome outcome;
+        try {
+            corpus = source.get();
+            outcome = new CompositionEvaluation(corpus).run();
+        } catch (RuntimeException e) {
+            err.println("cannot load or evaluate the fixtures: " + e);
+            return 2;
+        }
         String digest;
         try {
             Files.createDirectories(outputDir);
@@ -73,7 +87,7 @@ public final class CompositionRunner {
             return 2;
         }
         out.println("gold layer replay " + word(outcome.replayHolds()) + "; H-C1 on validation "
-                + word(outcome.hypothesisHolds()) + "; allocation checks " + word(outcome.allocationHolds())
+                + word(outcome.hypothesisHolds()) + "; allocation checks " + word(outcome.allocationVerdict())
                 + "; controls " + (outcome.controlsDetected() ? "all detected" : "NOT ALL DETECTED") + "; digest "
                 + digest);
         out.println("report written to " + outputDir.resolve("report.md"));
@@ -82,6 +96,10 @@ public final class CompositionRunner {
 
     private String word(boolean holds) {
         return holds ? "holds" : "FAILS";
+    }
+
+    private String word(Optional<Boolean> verdict) {
+        return verdict.map(this::word).orElse("not measured");
     }
 
     // ---- report.md ----
@@ -102,7 +120,7 @@ public final class CompositionRunner {
         lines.add("| Gold layer replay (Section 9.2, composition versus direct mask fill) | "
                 + word(outcome.replayHolds()) + " |");
         lines.add("| H-C1 on validation, as far as this runner judges it | " + word(outcome.hypothesisHolds()) + " |");
-        lines.add("| Allocation checks of this runner | " + word(outcome.allocationHolds()) + " |");
+        lines.add("| Allocation checks of this runner | " + word(outcome.allocationVerdict()) + " |");
         lines.add("| Negative controls | " + (outcome.controlsDetected() ? "all detected" : "NOT ALL DETECTED") + " |");
         lines.add("| JDK | " + System.getProperty("java.vendor") + " " + Runtime.version() + " |");
         lines.add("| OS and architecture | " + System.getProperty("os.name") + " " + System.getProperty("os.version")
@@ -335,7 +353,7 @@ public final class CompositionRunner {
         field(json, 1, "manifestSha256", quote(corpus.manifest().sha256()), true);
         field(json, 1, "replayHolds", Boolean.toString(outcome.replayHolds()), true);
         field(json, 1, "hypothesisHoldsOnValidation", Boolean.toString(outcome.hypothesisHolds()), true);
-        field(json, 1, "allocationChecksHold", Boolean.toString(outcome.allocationHolds()), true);
+        field(json, 1, "allocationChecksHold", optional(outcome.allocationVerdict()), true);
         field(json, 1, "controlsDetected", Boolean.toString(outcome.controlsDetected()), true);
 
         List<String> replays = new ArrayList<>();

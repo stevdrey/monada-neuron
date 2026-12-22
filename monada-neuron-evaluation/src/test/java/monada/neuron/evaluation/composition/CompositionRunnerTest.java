@@ -131,6 +131,20 @@ class CompositionRunnerTest {
     }
 
     @Test
+    void aFixtureFailureIsAnErrorAndNotAFailedCheck(@TempDir Path dir) {
+        var err = new ByteArrayOutputStream();
+
+        int status = new CompositionRunner().execute(new String[] {"--output-dir", dir.toString()},
+                new PrintStream(new ByteArrayOutputStream()), new PrintStream(err, true, StandardCharsets.UTF_8),
+                () -> {
+                    throw new IllegalStateException("bad pixel hash");
+                });
+
+        assertEquals(2, status);
+        assertTrue(err.toString(StandardCharsets.UTF_8).contains("bad pixel hash"));
+    }
+
+    @Test
     void anOutputDirectoryThatCannotBeCreatedIsAnIoError(@TempDir Path dir) throws IOException {
         Path file = Files.writeString(dir.resolve("a-file"), "x");
         var err = new ByteArrayOutputStream();

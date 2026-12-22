@@ -233,9 +233,22 @@ public final class CompositionEvaluation {
                     && color.stream().allMatch(ColorRow::pass) && allocationHolds();
         }
 
-        /** No measured allocation check is over the budget. An unmeasured check does not fail. */
+        /**
+         * The verdict over all allocation checks: {@code false} when one is over the budget, {@code true} when every
+         * one was measured inside it, and empty when none is over but one, or all, could not be measured.
+         */
+        public Optional<Boolean> allocationVerdict() {
+            if (allocations.stream().anyMatch(a -> a.withinBudget().equals(Optional.of(false)))) {
+                return Optional.of(false);
+            }
+            boolean measured = !allocations.isEmpty()
+                    && allocations.stream().allMatch(a -> a.withinBudget().isPresent());
+            return measured ? Optional.of(true) : Optional.empty();
+        }
+
+        /** Every allocation check was measured and is inside the budget. An unmeasured check does not hold. */
         public boolean allocationHolds() {
-            return allocations.stream().noneMatch(a -> a.withinBudget().equals(Optional.of(false)));
+            return allocationVerdict().equals(Optional.of(true));
         }
 
         public boolean controlsDetected() {
