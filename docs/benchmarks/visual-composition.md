@@ -301,7 +301,7 @@ bytes of samples plus a `16` byte array header. The budget is therefore `131,136
 | unsorted | fitted | 2,878.74 | 20.98 | 131,618.3 | 0.1 | 482.3 | pass |
 | mixedKinds | fitted | 3,749.96 | 40.60 | 131,351.8 | 0.3 | 215.8 | pass |
 
-All 56 rows are inside the budget. The largest is `unsorted` at `131,618` bytes, 480 over the planes: a list that is
+All 56 rows are inside the budget. The largest is `unsorted` at `131,618` bytes, 482 over the planes: a list that is
 not in ordinal order pays for one sorted index array. Every other row is between 192 and 250 bytes over the planes,
 and the number does not grow with a geometry per layer. The `fitted` profile allocates at most 9 bytes more than
 `clean`, so the trigonometry scratch does not come back inside `render`. It is slower on flat and alpha rows, up to
@@ -460,7 +460,7 @@ Standard: `.agents/skills/monada-neuron-evaluation-benchmarking/SKILL.md`, "Clai
 - Status: `NARROWED`
 - Invalid-claim rules that fired: none. `IC7` does not fire because the statement says microbenchmark.
 - Statement to ship: "In a JMH microbenchmark on one Apple M2 Pro with Temurin 27.0.1.1+4, one `Compositor.render`
-  of 1 to 256 layers at 64x64 allocated its four output planes plus 192 to 480 bytes, in a fresh JVM and in one
+  of 1 to 256 layers at 64x64 allocated its four output planes plus 192 to 482 bytes, in a fresh JVM and in one
   where the primitive fitter had run, inside the contract budget of the planes plus `1 KiB`. The same layers with a
   geometry canonicalized per layer allocated about 800 bytes more per layer. This is the allocation condition of
   H-C1 only. H-C1 as a whole does not hold on validation, for the fitter results above."

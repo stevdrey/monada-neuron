@@ -1397,7 +1397,7 @@ ADR or verdict.
   validation, read as the maintainer approved on 2026-12-12:** the gold layer replay holds on all eight shape render
   ids at both sizes with byte error `0`; the eight instances of every composite id hold one geometry object; one
   compositor call is byte identical to direct mask filling on 10 of 10 rows; all 56 `Compositor.render` JMH rows, in
-  a fresh JVM and after fitting, allocate at most the planes plus 480 bytes against the budget of the planes plus
+  a fresh JVM and after fitting, allocate at most the planes plus 482 bytes against the budget of the planes plus
   `1 KiB`; no latency budget is overrun (one layer `61 µs` against `1 ms`, IoU `4.5 µs` against `0.1 ms`); and the
   three negative controls are detected. **H-C1 does not hold:** the reuse oracle fails on `m-cmp-02` (0 of 15 gated
   renders; its pose 2 clips the beak, so the fitted canonical geometry is that of the clipped shape) and on
