@@ -226,7 +226,7 @@ public sealed interface Fill permits Flat, Texture {}
 public record Flat(double r, double g, double b) implements Fill {}
 public record Texture(RgbaImage image) implements Fill {}
 public record Appearance(Fill fill, double alpha) {}
-public final class Layer { Layer(ShapeInstance instance, Appearance appearance); ShapeInstance instance(); Appearance appearance(); }   // equality is the instance, then the appearance (Section 15.1)
+public final class Layer { Layer(ShapeInstance instance, Appearance appearance); ShapeInstance instance(); Appearance appearance(); Layer withInstance(ShapeInstance instance); Layer withAppearance(Appearance appearance); }   // equality is the instance, then the appearance (Section 15.1)
 public final class Compositor { Result<RgbaImage> render(List<Layer> layers, int w, int h, ColorSpace out); }
 
 // monada.neuron.evaluation.visual: FixtureGenerator, FixtureManifest (proposed, owned by issue #142);
@@ -1351,7 +1351,7 @@ ADR or verdict.
   of Section 9.2 keeps the `K` largest magnitudes with ties by layout index. The package is `monada.neuron.visual`,
   not the `monada.neuron.visual.spectral` the issue names (Section 3.2, ADR 0053 decision 4). H-S2 and the comparison
   with DFT2D are reported in [visual-haar2d.md](../benchmarks/visual-haar2d.md).
-- `/1` (issue #150, pull request 1 of 2, before V5, 2026-12-12): the compositor refines the Section 3.4 sketch
+- `/1` (issue #150, pull request 1 of 3, before V5, 2026-12-12): the compositor refines the Section 3.4 sketch
   without changing a fixture, threshold, gold value or decision rule. `Flat(r, g, b)` and `Texture(RgbaImage)` are
   top level records beside `Fill`, `Appearance` and `Layer`; each constructor throws for a null component and for a
   channel or alpha that is NaN, infinite or outside `[0, 1]`, and stores `-0.0` as `+0.0`. `Compositor.render` checks
@@ -1380,7 +1380,15 @@ ADR or verdict.
   it). The compositor passes the pair of each layer to its placement, so a render calls no trigonometry and the budget
   holds by construction for any rotation; the Section 4.4 values and arithmetic are unchanged ("once per render"
   reads as at most once per render). Building a rotated layer can cost the 64 bytes instead, once, and a layer keeps
-  16 bytes more. A new pose is a new `Layer` on the same `VisualGeometry`, which is never compiled again. The evidence (fixture replay, H-C1, benchmark report) follows in pull request 2.
+  16 bytes more. A new pose is a new `Layer` on the same `VisualGeometry`, which is never compiled again. The evidence (fixture replay, H-C1, benchmark report) follows in pull request 3.
+- `/1` (issue #150, pull request 2 of 3, before V5, 2026-12-16): `Layer` gains two methods, without changing a fixture,
+  threshold, gold value, decision rule or rendered bit. `withInstance(ShapeInstance)` returns a layer with the same
+  appearance: when the new rotation equals the old one (`==` on the stored values) it keeps the `cos` and `sin` of the
+  layer it was called on, otherwise it evaluates them as the constructor does. `withAppearance(Appearance)` returns a
+  layer with the same instance and always keeps the pair. Both throw for null, and the result equals a layer built by
+  the constructor from the same two values. So a move, a scale or a new color evaluates no trigonometry, which
+  completes ADR 0054's rule that a rotation is evaluated again only when the angle changes. The pair stays package
+  private: no public way builds a layer whose pair belongs to another angle.
 
 ## 16. References
 
