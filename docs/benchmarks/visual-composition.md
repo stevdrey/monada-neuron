@@ -182,7 +182,8 @@ Pose 4 at 32 has 6 px of extent, so it is never gated; that is why 15 of 16 are 
   The fitter sees the clipped mask and returns the canonical form of the clipped shape. At 64 it returns
   `circle(2989,1052,991), triangle(3771,303,4096,1657,2744,1981), circle(1634,2401,1634)` on the `1/4096` grid where
   the gold is `circle(2731,1130,894), triangle(3351,1005,4096,1750,3351,1750), circle(1489,2371,1489)`. Placed at
-  the eight unclipped poses it cannot match the gold shape: IoU `0.77` to `0.92` on all 15 gated rows.
+  the eight prescribed poses (poses 2 and 8 both clip) it cannot match the gold shape: IoU `0.77` to `0.92` on all
+  15 gated rows.
 - `m-cmp-21` at 64 is fitted with the middle square as `square(2048,2048,855,6430)` where the gold is
   `square(2048,2048,819,0)`: a little larger and turned. 10 of 15 gated rows still pass; five miss, on IoU at the
   small renders and on Hausdorff (`2.0` to `2.2 px` against `1.5`) at the large ones.
@@ -429,8 +430,16 @@ pose, its appearance and its list slot); a geometry of its own adds about 850.
 
 **V5 is not passed.** H-C1 fails on validation on two of its four conditions, and both failures come from fitted
 geometry, not from composition. By Section 11.1 a failed V5 means the combined arm of #151 runs without composition
-and the Epic verdict is `NO-GO`. That ruling, and whether the reuse oracle is meant to fail on a fixture that its
-own pose clips (`m-cmp-02`), is the maintainer's to make; the question is asked on #150.
+and the Epic verdict is `NO-GO`.
+
+**Section 11.1 decision, recorded from the maintainer's ruling on #150 of 2026-12-22.** V5 fails. `m-cmp-02` stays
+in the V5 score: Section 8.4 includes clipped renders, the same coverage thresholds apply to clipped and unclipped
+renders, and H-C1 asks whether the recovered geometry transfers across poses. Setting that id aside would not change
+the result, because `m-cmp-21` (10 of 15) and the gated `AMBIGUOUS` beak of `c-shp-01` at 64 each fail H-C1 alone.
+The verdict for advancing to #139 is `NO-GO`. #151 proceeds with the combined arm without composition and keeps the
+single held out evaluation. The fixtures, the thresholds, the v1 scoring rules and the fitter of #144 stay unchanged;
+exempting clipped inputs would change the gate and need `visual-geometry/2` under Section 15. The compositor checks
+stand.
 
 ## Claim evidence: the allocation budget of `Compositor.render`
 
