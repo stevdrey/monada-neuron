@@ -58,6 +58,9 @@ class FixtureLeakageScanTest {
             // Issue #149: H-S2 (Haar2D round trip, energy, subband gold) is a lossless check of Section 8.10 and runs on
             // every split; the comparison with DFT2D it also reports reads train and validation only.
             "monada-neuron-evaluation/src/test/java/monada/neuron/evaluation/spectral/WaveletEvaluationTest.java",
+            // Issue #150: the gold layer replay of the compositor (Section 9.2, composition versus direct mask fill) is
+            // a lossless check of Section 8.10 and runs on every split; no fitter runs in it.
+            "monada-neuron-evaluation/src/test/java/monada/neuron/evaluation/composition/CompositorFixtureReplayTest.java",
             "monada-neuron-evaluation/src/test/java/monada/neuron/evaluation/visual/CompositeGoldDerivationTest.java",
             "monada-neuron-evaluation/src/test/java/monada/neuron/evaluation/visual/FixtureCataloguePinTest.java",
             "monada-neuron-evaluation/src/test/java/monada/neuron/evaluation/visual/FixtureLeakageScanTest.java",
